@@ -46,8 +46,9 @@ While a child plays, the lesson reacts straight away:
 - **A string animal**: Bruno the Bear (G), Dot the Dog (D), Ava the Cat (A) and Eli the Bird (E). It bounces when the note is in tune and tilts its head when it drifts.
 - **A balloon** inflates while the note is held in tune and pops with sparkles on a Golden note.
 - **A sound ribbon** is smooth and wide for an even bow, wobbles when the pitch drifts, and turns jagged when the tone gets scratchy.
-- **Good / Great / Golden** for every note. Golden means in tune, a clean tone in the sweet spot, and an even bow. Each Golden note goes into the **Golden Note jar**. A **combo counter** counts in-tune notes in a row.
-- **Gems per exercise**: bronze, silver and gold follow the stars. A **diamond** needs 3 stars plus 70% Golden notes, so perfection is a bonus, never a gate. The results screen sets a "race your best" goal, such as "Can you make 7 golden notes?".
+- **Good / Great / Golden** for every note. Golden means in tune, a clean tone in the sweet spot, and an even bow. A **combo counter** counts in-tune notes in a row.
+- **The Forest Orchestra.** Golden notes bring forest friends to hear the child play: every 50 brings a new musician (Fern the Fox on drums, Oliver the Owl on flute, Bea the Bunny on cello, and five more). Each friend who joins adds a new part to the band's celebration tune and brings a treasure chest. The player shows how close the next friend is, and the friends live on a stage on the lessons page ("▶ Hear my band").
+- **A sticker book.** Each exercise earns a sticker of its string animal, with a small badge for the skill (🚂 bow zones, 🛣️ bow lanes, 👀 reading…). The sticker improves with the playing: plain (1★) → colour (2★) → shiny (3★) → **sparkly** (3★ plus 70% Golden notes). Perfection is a bonus, never a gate. The results screen sets a "race your best" goal, such as "Can you make 7 golden notes?".
 - **Helper and challenge**: after two tries with no stars, the exercise quietly slows down or allows a little more tuning room. After 3 stars, challenges appear: faster, or no letter names.
 - **Treasure chests**: earned for finishing a lesson and for finishing today's practice plan. They hold balloons, ribbons and hats for the animals, and more Golden notes give better odds of rare ones. The treasures show on the "My treasures" shelf.
 - **Then vs Now**: every run is recorded on the device. The first take and the latest take are kept, so on a later day the child can hear how much they've improved.
@@ -56,7 +57,6 @@ While a child plays, the lesson reacts straight away:
   - *Treasure riddles.* Every chest opens with a riddle that reviews a Music Card already collected. Cards that were missed or asked longest ago come back first, so this works as spaced review. A right answer adds 3 golden notes. A wrong answer gets "Good try! The answer is…" and the chest opens anyway.
   - *Music Cards.* Every chest also holds a new card. There are 28 short, true facts about the violin, reading music, bowing, the science of sound, and famous violinists and makers. Each card has a 🔊 "Read to me" button for children who can't read yet. Cards are kept in an album on the "My treasures" shelf.
   - *The string animals* introduce their string the first time they appear, for example "I'm Bruno! G is the lowest, thickest string."
-  - A full Golden Note jar (every 50 golden notes) also earns a chest.
 - Reward chimes are short, high and quiet, and scoring pauses while one plays. They can be turned off under "Reward sounds".
 
 ### Bow Coach

@@ -3,9 +3,11 @@ import { MUSIC_CARDS, findCard } from './music-cards.js';
 
 /**
  * Rewards that make practice feel like a game:
- *  - Golden Note jar: every note played in tune, with a clean tone and an
- *    even bow, drops a golden note into the jar.
- *  - Gems per exercise: bronze / silver / gold follow the stars; diamond
+ *  - Golden notes: every note played in tune, with a clean tone and an
+ *    even bow, is a golden note. Golden notes bring forest friends to the
+ *    child's Forest Orchestra: every 50 brings a new musician.
+ *  - Stickers per exercise: plain / colour / shiny follow the stars; the
+ *    sparkly (holographic) sticker
  *    needs 3 stars *and* mostly golden notes (perfection is a bonus, never
  *    a gate).
  *  - Treasures: cosmetic surprises from treasure chests (balloon colours,
@@ -13,8 +15,8 @@ import { MUSIC_CARDS, findCard } from './music-cards.js';
  */
 
 const KEY = 'vaw.lessons.rewards.v1';
-const fresh = () => ({ jar: 0, golden: {}, owned: [], equipped: {}, chests: {}, cards: [], quiz: {} });
-export const JAR_SIZE = 50; // a full jar of golden notes earns a chest
+const fresh = () => ({ jar: 0, golden: {}, owned: [], equipped: {}, chests: {}, cards: [], quiz: {}, bandSeen: 0 });
+export const FRIEND_EVERY = 50; // golden notes for each new orchestra friend
 
 function load() {
   try {
@@ -28,7 +30,7 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ }
 }
 
-export const DIAMOND_GOLDEN = 0.7; // share of golden notes for a diamond
+export const HOLO_GOLDEN = 0.7; // share of golden notes for a sparkly sticker
 
 export function jarCount() { return state.jar; }
 export function addGolden(n) {
@@ -46,13 +48,29 @@ export function recordGolden(lessonId, i, share) {
   return false;
 }
 
-/** 'none' | 'bronze' | 'silver' | 'gold' | 'diamond' */
-export function gemFor(stars, goldenShare) {
-  if (stars >= 3 && goldenShare >= DIAMOND_GOLDEN) return 'diamond';
-  return ['none', 'bronze', 'silver', 'gold'][Math.max(0, Math.min(3, stars))];
+/** 'none' | 'plain' | 'colour' | 'shiny' | 'sparkly' */
+export function stickerFor(stars, goldenShare) {
+  if (stars >= 3 && goldenShare >= HOLO_GOLDEN) return 'sparkly';
+  return ['none', 'plain', 'colour', 'shiny'][Math.max(0, Math.min(3, stars))];
 }
 
-export const GEM_LABEL = { none: 'No gem yet', bronze: 'Bronze', silver: 'Silver', gold: 'Gold', diamond: 'Diamond' };
+export const STICKER_LABEL = { none: 'No sticker yet', plain: 'Sticker', colour: 'Colour sticker', shiny: 'Shiny sticker', sparkly: 'Sparkly sticker' };
+export const STICKER_RANK = { none: 0, plain: 1, colour: 2, shiny: 3, sparkly: 4 };
+
+// ───────────── Forest Orchestra ─────────────
+
+/** How many forest friends have joined (one per FRIEND_EVERY golden notes). */
+export function friendsJoined(count = state.jar) { return Math.floor(count / FRIEND_EVERY); }
+
+/** Friends who joined but haven't been welcomed yet; marks them as seen. */
+export function takeNewFriends(max) {
+  const joined = Math.min(max, friendsJoined());
+  const seen = Math.min(state.bandSeen || 0, joined);
+  if (joined <= seen) return [];
+  state.bandSeen = joined;
+  save();
+  return Array.from({ length: joined - seen }, (_, i) => seen + i);
+}
 
 // ───────────── Treasures ─────────────
 

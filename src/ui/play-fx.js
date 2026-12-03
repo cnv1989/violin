@@ -1,5 +1,7 @@
 import { STRING_COLORS } from './staff.js';
 import { equipped } from '../lessons/rewards-store.js';
+import { drawFeatures } from './critters.js';
+import { musicianSvg, bandProgress } from './orchestra.js';
 
 /**
  * Live "juice" while a child plays:
@@ -8,7 +10,8 @@ import { equipped } from '../lessons/rewards-store.js';
  *    sparkles on a Golden note,
  *  - a sound ribbon: smooth and wide for an even bow, wobbly when the pitch
  *    drifts, jagged when the tone gets scratchy,
- *  - Good / Great / Golden pop-ups, an in-a-row combo, and the Golden Note jar.
+ *  - Good / Great / Golden pop-ups, an in-a-row combo, and how close the
+ *    next Forest Orchestra friend is.
  */
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -88,19 +91,22 @@ export class PlayFx {
     this.balloonBox = el('div', 'fx-balloon');
     this._buildBalloon();
 
-    // HUD: combo + jar
+    // HUD: combo + the next Forest Orchestra friend
     const hud = el('div', 'fx-hud');
     this.comboEl = el('div', 'fx-combo hidden');
     this.comboN = el('span', 'fx-combo-n', '0');
     this.comboEl.append(this.comboN, el('span', 'fx-combo-l', 'in a row'));
-    this.jarEl = el('div', 'fx-jar');
-    this._buildJar();
-    this.jarN = el('span', 'fx-jar-n', '0');
-    const jarL = el('div', 'fx-jar-l');
-    jarL.append(this.jarN, el('span', null, 'golden notes'));
-    this.jarEl.appendChild(jarL);
-    this.sessionEl = el('div', 'fx-session', '');
-    hud.append(this.comboEl, this.jarEl, this.sessionEl);
+    this.bandEl = el('div', 'fx-band');
+    this.bandPic = el('div', 'fx-band-pic');
+    const bandT = el('div', 'fx-band-t');
+    this.bandN = el('span', 'fx-band-n', '');
+    this.bandL = el('span', 'fx-band-l', '');
+    const bar = el('div', 'fx-band-bar');
+    this.bandFill = el('div', 'fx-band-fill');
+    bar.appendChild(this.bandFill);
+    bandT.append(this.bandN, bar, this.bandL);
+    this.bandEl.append(this.bandPic, bandT);
+    hud.append(this.comboEl, this.bandEl);
 
     const top = el('div', 'fx-top');
     top.append(this.critterBox, this.balloonBox, hud);
@@ -163,32 +169,7 @@ export class PlayFx {
   _drawAnimal(a) {
     this.earsG.innerHTML = '';
     this.noseG.innerHTML = '';
-    const body = a.body;
-    const dark = shade(body, -0.25);
-    const ink = { stroke: INK, 'stroke-width': 3, 'stroke-linejoin': 'round' };
-    if (a.kind === 'bear') {
-      for (const x of [26, 74]) {
-        svg('circle', { cx: x, cy: 34, r: 11, fill: body, ...ink }, this.earsG);
-        svg('circle', { cx: x, cy: 34, r: 5, fill: a.belly }, this.earsG);
-      }
-      svg('ellipse', { cx: 50, cy: 62, rx: 4, ry: 3, fill: INK }, this.noseG);
-    } else if (a.kind === 'dog') {
-      svg('path', { d: 'M24,36 C10,40 12,66 22,70 C28,62 30,48 30,40 Z', fill: dark, ...ink }, this.earsG);
-      svg('path', { d: 'M76,36 C90,40 88,66 78,70 C72,62 70,48 70,40 Z', fill: dark, ...ink }, this.earsG);
-      svg('ellipse', { cx: 50, cy: 62, rx: 4.5, ry: 3.2, fill: INK }, this.noseG);
-    } else if (a.kind === 'cat') {
-      svg('path', { d: 'M24,44 L28,18 L44,34 Z', fill: body, ...ink }, this.earsG);
-      svg('path', { d: 'M76,44 L72,18 L56,34 Z', fill: body, ...ink }, this.earsG);
-      svg('path', { d: 'M47,61 L53,61 L50,64 Z', fill: '#ff8fa3', stroke: INK, 'stroke-width': 1.5 }, this.noseG);
-      for (const sgn of [-1, 1]) {
-        svg('line', { x1: 50 + sgn * 10, y1: 64, x2: 50 + sgn * 24, y2: 61, stroke: INK, 'stroke-width': 1.5 }, this.noseG);
-        svg('line', { x1: 50 + sgn * 10, y1: 66, x2: 50 + sgn * 24, y2: 68, stroke: INK, 'stroke-width': 1.5 }, this.noseG);
-      }
-    } else {
-      // bird: a crest and a beak
-      svg('path', { d: 'M44,32 C40,18 48,14 50,26 C52,12 62,16 56,32 Z', fill: dark, ...ink }, this.earsG);
-      svg('path', { d: 'M44,62 L56,62 L50,70 Z', fill: '#ffb703', stroke: INK, 'stroke-width': 2, 'stroke-linejoin': 'round' }, this.noseG);
-    }
+    drawFeatures(this.earsG, this.noseG, a.kind, a);
   }
 
   _buildBalloon() {
@@ -209,17 +190,6 @@ export class PlayFx {
 
   _balloonPath(shape) {
     return balloonPath(shape);
-  }
-
-  _buildJar() {
-    const s = svg('svg', { viewBox: '0 0 40 48', class: 'fx-jar-svg' });
-    const clip = svg('clipPath', { id: `fxjar${Math.random().toString(36).slice(2, 7)}` }, s);
-    svg('path', { d: 'M8,12 L32,12 C36,16 36,40 32,44 L8,44 C4,40 4,16 8,12 Z' }, clip);
-    this.jarFill = svg('rect', { x: 0, y: 44, width: 40, height: 0, fill: '#ffb703', 'clip-path': `url(#${clip.id})` }, s);
-    svg('path', { d: 'M8,12 L32,12 C36,16 36,40 32,44 L8,44 C4,40 4,16 8,12 Z', fill: 'rgba(255,255,255,0.12)', stroke: INK, 'stroke-width': 2.5 }, s);
-    svg('rect', { x: 9, y: 5, width: 22, height: 7, rx: 2, fill: '#c98b5a', stroke: INK, 'stroke-width': 2.5 }, s);
-    svg('text', { x: 20, y: 36, 'text-anchor': 'middle', 'font-size': 16, fill: INK, 'font-weight': 700 }, s, '♪');
-    this.jarEl.appendChild(s);
   }
 
   // ───────────── State ─────────────
@@ -257,19 +227,31 @@ export class PlayFx {
     drawHat(this.hatG, id);
   }
 
-  setJar(n, bump = false) {
-    this.jarN.textContent = String(n);
-    const fill = n === 0 ? 0 : ((n - 1) % 50 + 1) / 50; // a jar holds 50, then a fresh one
-    this.jarFill.setAttribute('y', 44 - fill * 32);
-    this.jarFill.setAttribute('height', fill * 32);
+  /** Show golden notes on the way to the next Forest Orchestra friend. */
+  setGolden(total, bump = false) {
+    const p = bandProgress(total);
+    const key = p.next?.kind ?? 'full';
+    if (key !== this._bandKey) {
+      this._bandKey = key;
+      this.bandPic.innerHTML = '';
+      if (p.next) this.bandPic.appendChild(musicianSvg(p.next, { size: 46, hidden: true }));
+      else this.bandPic.textContent = '🎺';
+    }
+    if (p.next) {
+      this.bandN.textContent = `${p.have} / ${p.need}`;
+      this.bandL.textContent = 'golden notes to the next band friend';
+      this.bandFill.style.width = `${(p.have / p.need) * 100}%`;
+    } else {
+      this.bandN.textContent = String(total);
+      this.bandL.textContent = 'golden notes · full band!';
+      this.bandFill.style.width = '100%';
+    }
     if (bump) {
-      this.jarEl.classList.remove('bump');
-      void this.jarEl.offsetWidth;
-      this.jarEl.classList.add('bump');
+      this.bandEl.classList.remove('bump');
+      void this.bandEl.offsetWidth;
+      this.bandEl.classList.add('bump');
     }
   }
-
-  setSessionText(t) { this.sessionEl.textContent = t; }
 
   /** 0..1: how full the balloon is for the current note. */
   setGrowth(frac, good) {
@@ -447,11 +429,4 @@ export function drawHat(g, id) {
     svg('path', { d: 'M30,32 L70,32 L56,26 L48,0 L42,26 Z', fill: '#3d348b', ...ink }, g);
     svg('path', { d: 'M48,16 l2,-4 l2,4 l-4,-2 h4 z', fill: '#ffc23d' }, g);
   }
-}
-
-function shade(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
-  const ch = (v) => Math.max(0, Math.min(255, Math.round(v + (amt < 0 ? v * amt : (255 - v) * amt))));
-  const r = ch((n >> 16) & 255), g = ch((n >> 8) & 255), b = ch(n & 255);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }

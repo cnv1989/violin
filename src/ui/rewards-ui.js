@@ -1,11 +1,13 @@
 import {
-  TREASURES, ownedTreasures, equipped, equip, openChest, jarCount, GEM_LABEL,
+  TREASURES, ownedTreasures, equipped, equip, openChest, STICKER_LABEL,
   ownedCards, giveCard, pickRiddle, recordRiddle,
 } from '../lessons/rewards-store.js';
 import { MUSIC_CARDS, CARD_CATS, cardAnswer } from '../lessons/music-cards.js';
 import { balloonPath, drawHat, chime } from './play-fx.js';
+import { stickerIcon } from './stickers.js';
+import { orchestraStage } from './orchestra.js';
 
-/** Gem icons, the treasure chest and the "My treasures" shelf. */
+/** The treasure chest, Music Cards and the "My treasures" shelf. */
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#2B2140';
@@ -21,32 +23,6 @@ function el(tag, cls, text) {
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;
   return e;
-}
-
-const GEM_COLORS = {
-  none: ['#e2dace', '#cfc6b8'],
-  bronze: ['#e09a5c', '#b8692f'],
-  silver: ['#e6ebf2', '#a9b3c2'],
-  gold: ['#ffd85a', '#e0a400'],
-  diamond: ['#b9f2ff', '#5cc8f0'],
-};
-
-/** A small gem icon (bronze / silver / gold / diamond, or an empty socket). */
-export function gemIcon(gem, size = 22) {
-  const [light, dark] = GEM_COLORS[gem] ?? GEM_COLORS.none;
-  const s = svg('svg', { viewBox: '0 0 40 40', width: size, height: size, class: `gem gem-${gem}`, role: 'img', 'aria-label': GEM_LABEL[gem] });
-  if (gem === 'none') {
-    svg('path', { d: 'M10,8 L30,8 L37,17 L20,36 L3,17 Z', fill: 'none', stroke: dark, 'stroke-width': 2.5, 'stroke-dasharray': '3 3', 'stroke-linejoin': 'round' }, s);
-    return s;
-  }
-  svg('path', { d: 'M10,8 L30,8 L37,17 L20,36 L3,17 Z', fill: dark, stroke: INK, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, s);
-  svg('path', { d: 'M10,8 L30,8 L37,17 L3,17 Z', fill: light }, s);
-  svg('path', { d: 'M13,17 L20,36 L27,17 Z', fill: light, opacity: 0.6 }, s);
-  svg('path', { d: 'M10,8 L30,8 L37,17 L20,36 L3,17 Z M3,17 L37,17 M13,17 L17,8 M27,17 L23,8 M13,17 L20,36 L27,17', fill: 'none', stroke: INK, 'stroke-width': 1.6, 'stroke-linejoin': 'round' }, s);
-  if (gem === 'diamond') {
-    svg('path', { d: 'M34,2 l1.5,4 l4,1.5 l-4,1.5 l-1.5,4 l-1.5,-4 l-4,-1.5 l4,-1.5 Z', fill: '#fff', stroke: INK, 'stroke-width': 1 }, s);
-  }
-  return s;
 }
 
 /** Picture of a treasure item. */
@@ -249,21 +225,28 @@ export function showChest(o) {
   });
 }
 
-/** The "My treasures" shelf for the lesson browser. */
-export function treasureShelf(gemCounts, onChange) {
+/**
+ * The "My treasures" shelf for the lesson browser: sticker book, Forest
+ * Orchestra, treasures for the animals and the Music Card album.
+ * @param {{ stickerCounts: object, onOpenBook: () => void, onPlayBand: (joined: number) => void, onChange: () => void }} o
+ */
+export function treasureShelf(o) {
+  const onChange = o.onChange;
   const box = el('section', 'tr-shelf');
   const head = el('div', 'tr-shelf-head');
-  const jar = el('div', 'tr-shelf-jar');
-  jar.append(el('span', 'tr-shelf-jar-n', String(jarCount())), el('span', null, 'golden notes in the jar'));
-  const gems = el('div', 'tr-shelf-gems');
-  for (const g of ['diamond', 'gold', 'silver', 'bronze']) {
+  const sts = el('div', 'tr-shelf-stk');
+  for (const g of ['sparkly', 'shiny', 'colour', 'plain']) {
     const c = el('span', 'tr-shelf-gem');
-    c.append(gemIcon(g, 26), el('b', null, String(gemCounts[g] || 0)));
-    c.title = GEM_LABEL[g];
-    gems.appendChild(c);
+    c.append(stickerIcon(g, { kind: 'cat', size: 30 }), el('b', null, String(o.stickerCounts[g] || 0)));
+    c.title = STICKER_LABEL[g];
+    sts.appendChild(c);
   }
-  head.append(el('div', 'ls-eyebrow', 'My treasures'), jar, gems);
+  const book = el('button', 'ls-btn tr-book', '📒 My sticker book');
+  book.addEventListener('click', () => o.onOpenBook?.());
+  head.append(el('div', 'ls-eyebrow', 'My treasures'), sts, book);
   box.appendChild(head);
+  box.appendChild(orchestraStage({ onPlay: (joined) => o.onPlayBand?.(joined) }));
+  box.appendChild(el('div', 'ls-eyebrow tr-sub-h', 'Things for your animals'));
 
   const grid = el('div', 'tr-grid');
   const owned = ownedTreasures();
@@ -289,8 +272,10 @@ export function treasureShelf(gemCounts, onChange) {
   ah.append(el('div', 'ls-eyebrow', `Music Cards · ${cards.length} of ${MUSIC_CARDS.length}`));
   box.appendChild(ah);
   const album = el('div', 'mc-album');
+  let mystery = 0;
   for (const c of MUSIC_CARDS) {
     const have = cards.includes(c);
+    if (!have && ++mystery > 4) continue; // a few mystery slots, not a wall of them
     const b = el(have ? 'button' : 'div', `mc-mini${have ? '' : ' locked'}`);
     if (have) {
       b.style.setProperty('--mc', CARD_CATS[c.cat].color);
@@ -300,8 +285,9 @@ export function treasureShelf(gemCounts, onChange) {
     album.appendChild(b);
   }
   box.appendChild(album);
+  if (mystery > 4) box.appendChild(el('div', 'tr-more', `…and ${mystery - 4} more cards to discover!`));
   box.appendChild(el('p', 'tr-hint', owned.length
-    ? 'Tap a treasure to use it, or a card to read it again. Win chests by finishing a lesson, today’s practice, or filling your Golden Note jar. Every chest has a riddle and a new Music Card!'
-    : 'Win a treasure chest by finishing a lesson, today’s practice, or filling your Golden Note jar. Every chest has a riddle and a new Music Card to collect!'));
+    ? 'Tap a treasure to use it, or a card to read it again. Win chests by finishing a lesson, finishing today’s practice, or when a new friend joins your band. Every chest has a riddle and a new Music Card!'
+    : 'Win a treasure chest by finishing a lesson, finishing today’s practice, or when a new friend joins your band. Every chest has a riddle and a new Music Card to collect!'));
   return box;
 }

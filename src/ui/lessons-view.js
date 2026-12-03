@@ -12,9 +12,12 @@ import { ToneAnalyzer, toneAdvice } from '../audio/tone-analyzer.js';
 import { SongSynth } from '../audio/song-synth.js';
 import { midiToFrequency, getNoteInfo } from '../audio/note-utils.js';
 import { PlayFx } from './play-fx.js';
-import { gemIcon, showChest, treasureShelf } from './rewards-ui.js';
+import { showChest, treasureShelf } from './rewards-ui.js';
+import { stickerIcon, stickerBadge, showStickerBook, STRING_KINDS } from './stickers.js';
+import { playBand, welcomeCard, MUSICIANS } from './orchestra.js';
 import {
-  jarCount, addGolden, bestGolden, recordGolden, gemFor, GEM_LABEL, DIAMOND_GOLDEN, claimChest, resetRewards, JAR_SIZE,
+  jarCount, addGolden, bestGolden, recordGolden, stickerFor, STICKER_LABEL, STICKER_RANK, HOLO_GOLDEN, claimChest,
+  resetRewards, takeNewFriends, friendsJoined,
 } from '../lessons/rewards-store.js';
 import { TakeRecorder, saveTake, getTake } from '../lessons/recordings.js';
 
@@ -40,7 +43,6 @@ const TIER_MSG = {
   late: 'Almost: hold it in tune for longer.',
   miss: 'Missed. Keep going!',
 };
-const GEM_RANK = { none: 0, bronze: 1, silver: 2, gold: 3, diamond: 4 };
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
 const ORD = ['open', '1st', '2nd', '3rd', '4th'];
@@ -244,7 +246,12 @@ export class LessonsView {
     top.append(titleBox, stats, actions);
     b.appendChild(top);
     b.appendChild(this._renderToday());
-    b.appendChild(treasureShelf(this._gemCounts(), () => this._renderBrowser()));
+    b.appendChild(treasureShelf({
+      stickerCounts: this._stickerCounts(),
+      onOpenBook: () => showStickerBook({ levels: LEVELS, stickerOf: (l, i) => this._stickerOf(l, i), startLevel: Math.max(0, LEVELS.indexOf(nextLesson()?.level)) }),
+      onPlayBand: (joined) => playBand(this._getSynth(), joined, this.settings.volume),
+      onChange: () => this._renderBrowser(),
+    }));
 
     LEVELS.forEach((level, li) => {
       const sec = el('section', 'ls-level');
@@ -287,7 +294,7 @@ export class LessonsView {
     const foot = el('div', 'ls-foot');
     const reset = el('button', 'ls-btn ghost', 'Reset lesson progress');
     reset.addEventListener('click', () => {
-      if (confirm('Erase all lesson stars, gems, treasures and progress?')) {
+      if (confirm('Erase all lesson stars, stickers, band friends, treasures and progress?')) {
         resetLessonProgress();
         resetRewards();
         this._renderBrowser();
@@ -297,11 +304,30 @@ export class LessonsView {
     b.appendChild(foot);
   }
 
-  _gemCounts() {
+  /** Sticker for an exercise: level from stars and golden notes, animal from its main string. */
+  _stickerOf(lesson, i) {
+    this._kindCache ??= new Map();
+    const k = `${lesson.id}#${i}`;
+    let kind = this._kindCache.get(k);
+    const ex = lesson.exercises[i];
+    if (!kind) {
+      kind = 'cat';
+      try {
+        const notes = assignFingering(parseNotes(ex.notes, ex.beats ?? 1), ex).filter(n => !n.rest);
+        const count = [0, 0, 0, 0];
+        for (const n of notes) if (n.string >= 0 && n.string <= 3) count[n.string]++;
+        kind = STRING_KINDS[count.indexOf(Math.max(...count))];
+      } catch { /* keep the cat */ }
+      this._kindCache.set(k, kind);
+    }
+    return { level: stickerFor(getExercise(lesson.id, i).stars, bestGolden(lesson.id, i)), kind, badge: stickerBadge(ex) };
+  }
+
+  _stickerCounts() {
     const counts = {};
     for (const { lesson } of ALL_LESSONS) {
       lesson.exercises.forEach((_, i) => {
-        const g = gemFor(getExercise(lesson.id, i).stars, bestGolden(lesson.id, i));
+        const g = stickerFor(getExercise(lesson.id, i).stars, bestGolden(lesson.id, i));
         counts[g] = (counts[g] || 0) + 1;
       });
     }
@@ -522,7 +548,7 @@ export class LessonsView {
       getVolume: () => this.settings.volume,
       soundsOn: () => this.settings.rewardSounds !== false,
     });
-    this.fx.setJar(jarCount());
+    this.fx.setGolden(jarCount());
     this.zones = new BowZones(stage);
     stage.append(meter, ticks, this.detEl);
     this.coach = new BowCoach(stage, this.tone, { compact: true });
@@ -619,10 +645,10 @@ export class LessonsView {
     this.lesson.exercises.forEach((ex, i) => {
       const rec = getExercise(this.lesson.id, i);
       const b = el('button', `ls-extab${i === this.exIndex ? ' active' : ''}${rec.stars ? ' done' : ''}`);
-      const gem = gemFor(rec.stars, bestGolden(this.lesson.id, i));
+      const st = this._stickerOf(this.lesson, i);
       const right = el('span', 'ls-extab-s');
-      right.append(gemIcon(gem, 18), document.createTextNode(` ${starText(rec.stars)}`));
-      right.title = GEM_LABEL[gem];
+      right.append(stickerIcon(st.level, { kind: st.kind, badge: st.badge, size: 22 }), document.createTextNode(` ${starText(rec.stars)}`));
+      right.title = STICKER_LABEL[st.level];
       b.append(el('span', 'ls-extab-n', `${i + 1}. ${ex.title}`), right);
       b.addEventListener('click', () => this.selectExercise(i));
       this.exTabs.appendChild(b);
@@ -1202,15 +1228,16 @@ export class LessonsView {
     return null;
   }
 
-  /** Celebrate a finished note (and fill the Golden Note jar). */
+  /** Celebrate a finished note (golden notes bring Forest Orchestra friends). */
   _onNoteTier(item, hold) {
     const tier = item.tier;
     const sec = this.fx.noteDone(tier, { silent: !hold });
     if (tier === 'golden') {
       addGolden(1);
       this._sessionGolden++;
-      this.fx.setJar(jarCount(), true);
-      if (jarCount() % JAR_SIZE === 0) this._jarFull = jarCount();
+      const before = friendsJoined(jarCount() - 1);
+      this.fx.setGolden(jarCount(), true);
+      if (friendsJoined() > before && before < MUSICIANS.length) this.fx.say('Someone’s coming to hear you play!', 2200);
     }
     // Don't let our own chime be heard as the next note
     if (hold && sec > 0) this._demoUntil = performance.now() + sec * 1000 + 80;
@@ -1364,24 +1391,25 @@ export class LessonsView {
     const stars = starsFor(acc);
     const prevRec = getExercise(lessonId, exI);
     const prevShare = bestGolden(lessonId, exI);
-    const prevGem = gemFor(prevRec.stars, prevShare);
+    const prevSt = stickerFor(prevRec.stars, prevShare);
     const wasComplete = isLessonComplete(this.lesson);
     const { improved } = recordRun(lessonId, exI, acc, stars);
     const nowComplete = isLessonComplete(this.lesson);
 
-    // Tiers, golden share and gems
+    // Tiers, golden share and stickers
     const count = (t) => scored.filter(it => it.tier === t).length;
     const golden = count('golden');
     const share = scored.length ? golden / scored.length : 0;
     if (stars >= 1) recordGolden(lessonId, exI, share);
-    const runGem = gemFor(stars, share);
-    const bestGem = gemFor(getExercise(lessonId, exI).stars, bestGolden(lessonId, exI));
-    const newGem = GEM_RANK[bestGem] > GEM_RANK[prevGem];
+    const runSt = stickerFor(stars, share);
+    const bestSt = stickerFor(getExercise(lessonId, exI).stars, bestGolden(lessonId, exI));
+    const newSt = STICKER_RANK[bestSt] > STICKER_RANK[prevSt];
+    const look = this._stickerOf(this.lesson, exI);
 
     this._renderExTabs();
     this._flushPractice();
     const planDone = stars >= 1 && markPlanProgress(lessonId, exI);
-    if (stars === 3 || newGem || (!wasComplete && nowComplete)) this._confetti();
+    if (stars === 3 || newSt || (!wasComplete && nowComplete)) this._confetti();
 
     // Helper / challenge: keep the child in the "just right" zone
     const as = this._assistFor();
@@ -1415,16 +1443,16 @@ export class LessonsView {
     const r = this.resultEl;
     r.innerHTML = '';
     const box = el('div', 'ls-result-box');
-    const gemRow = el('div', `ls-result-gem gem-${runGem}`);
-    gemRow.appendChild(gemIcon(runGem, 72));
-    const gemText = el('div', 'ls-result-gem-t');
-    gemText.append(
-      el('div', 'ls-result-gem-name', runGem === 'none' ? 'Keep going!' : `${GEM_LABEL[runGem]} gem${runGem === 'diamond' ? '!!' : '!'}`),
+    const stRow = el('div', `ls-result-gem stk-row-${runSt}${newSt ? ' peel' : ''}`);
+    stRow.appendChild(stickerIcon(runSt, { kind: look.kind, badge: look.badge, size: 84 }));
+    const stText = el('div', 'ls-result-gem-t');
+    stText.append(
+      el('div', 'ls-result-gem-name', runSt === 'none' ? 'Keep going!' : `${STICKER_LABEL[runSt]}${runSt === 'sparkly' ? '!!' : '!'}`),
       el('div', 'ls-result-stars', starText(stars)),
     );
-    if (newGem && bestGem !== 'none') gemText.appendChild(el('div', 'ls-result-new', `New ${GEM_LABEL[bestGem].toLowerCase()} gem for this exercise!`));
-    gemRow.appendChild(gemText);
-    box.append(gemRow, el('div', 'ls-result-acc', `${Math.round(acc * 100)}%`),
+    if (newSt && bestSt !== 'none') stText.appendChild(el('div', 'ls-result-new', `New ${STICKER_LABEL[bestSt].toLowerCase()} for your sticker book!`));
+    stRow.appendChild(stText);
+    box.append(stRow, el('div', 'ls-result-acc', `${Math.round(acc * 100)}%`),
       el('div', 'ls-result-line', `${clean} of ${scored.length} notes in tune${improved ? ' · new best!' : ''}`));
 
     const tiers = el('div', 'ls-tiers');
@@ -1439,12 +1467,12 @@ export class LessonsView {
     if (this.fx.bestCombo >= 3) box.appendChild(el('div', 'ls-result-line', `Best streak: ${this.fx.bestCombo} notes in a row`));
 
     // Race your best
-    const need = Math.ceil(DIAMOND_GOLDEN * scored.length);
+    const need = Math.ceil(HOLO_GOLDEN * scored.length);
     const prevBest = Math.round(prevShare * scored.length);
     let goal;
-    if (runGem === 'diamond') goal = 'Diamond! Beautiful tuning and a beautiful bow.';
-    else if (golden > prevBest && prevBest > 0) goal = `New record: ${golden} golden notes (was ${prevBest})! ${need - golden > 0 ? `${need - golden} more for a diamond.` : ''}`;
-    else if (stars >= 3) goal = `Diamond challenge: ${need} golden notes (you got ${golden}). Centre each note and keep the bow smooth in the sweet spot.`;
+    if (runSt === 'sparkly') goal = 'A sparkly sticker! Beautiful tuning and a beautiful bow.';
+    else if (golden > prevBest && prevBest > 0) goal = `New record: ${golden} golden notes (was ${prevBest})! ${need - golden > 0 ? `${need - golden} more for the sparkly sticker.` : ''}`;
+    else if (stars >= 3) goal = `Sparkly sticker challenge: ${need} golden notes (you got ${golden}). Centre each note and keep the bow smooth in the sweet spot.`;
     else goal = golden > 0 ? `You made ${golden} golden note${golden > 1 ? 's' : ''}! Can you make ${golden + 1}?` : 'Golden notes: in tune, a clean sound and a smooth bow. Can you make one?';
     box.appendChild(el('p', 'ls-result-goal', goal));
 
@@ -1460,7 +1488,7 @@ export class LessonsView {
       ? 'Good try! Keep the sound the same in every zone. Try again, you’re learning!'
       : 'Good try! Listen once more, then play it slowly. 60% earns a star.';
     else if (stars < 3) advice = 'Good work! Play it again for 3 stars.';
-    else advice = runGem === 'diamond' ? 'Perfect! Ready for a challenge?' : 'Perfect! Try a challenge below, or go for the diamond.';
+    else advice = runSt === 'sparkly' ? 'Perfect! Ready for a challenge?' : 'Perfect! Try a challenge below, or go for the sparkly sticker.';
     box.appendChild(el('p', 'ls-result-advice', advice));
     if (!wasComplete && nowComplete) {
       const nxt = ALL_LESSONS[this.lessonIndex + 1];
@@ -1482,8 +1510,20 @@ export class LessonsView {
     const chests = [];
     if (!wasComplete && nowComplete && claimChest(`lesson:${lessonId}`)) chests.push('You finished a whole lesson!');
     if (planDone && todayPlan().every(it => it.done) && claimChest('plan')) chests.push('You finished today’s practice!');
-    if (this._jarFull && claimChest(`jar:${this._jarFull}`)) chests.push('Your Golden Note jar is full!');
-    this._jarFull = null;
+    // New Forest Orchestra friends (one per 50 golden notes): welcome them,
+    // let the band play, and give a chest
+    const newFriends = takeNewFriends(MUSICIANS.length);
+    for (const fi of newFriends) {
+      box.appendChild(welcomeCard(MUSICIANS[fi]));
+      if (claimChest(`band:${fi}`)) chests.push(`${MUSICIANS[fi].name.split(' ')[0]} brought you a present!`);
+    }
+    if (newFriends.length) {
+      setTimeout(() => playBand(this._getSynth(), friendsJoined(), this.settings.volume), 600);
+      const hb = el('button', 'ls-btn orc-play', '▶ Hear your band');
+      hb.addEventListener('click', () => playBand(this._getSynth(), friendsJoined(), this.settings.volume));
+      box.appendChild(hb);
+      this._confetti();
+    }
     if (chests.length) {
       const cb = el('button', 'ls-btn chest', chests.length > 1 ? `🎁 Open your ${chests.length} treasure chests!` : '🎁 Open your treasure chest!');
       cb.addEventListener('click', async () => {

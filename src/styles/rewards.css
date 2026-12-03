@@ -83,14 +83,6 @@
 .fx-combo-l { font-size: 12px; font-weight: 700; }
 .fx-combo.milestone { animation: fx-wiggle 0.6s ease; }
 @keyframes fx-wiggle { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-8deg) scale(1.2); } 50% { transform: rotate(6deg) scale(1.15); } 75% { transform: rotate(-3deg) scale(1.05); } }
-.fx-jar { display: flex; align-items: center; gap: 6px; }
-.fx-jar-svg { width: 34px; height: 42px; }
-.fx-jar-svg rect:first-of-type { transition: y 0.4s, height 0.4s; }
-.fx-jar-l { display: flex; flex-direction: column; line-height: 1.05; text-align: right; }
-.fx-jar-n { font-size: 22px; font-weight: 800; color: #b07a00; }
-.fx-jar-l span:last-child { font-size: 11px; color: var(--text-secondary); }
-.fx-jar.bump .fx-jar-svg { animation: fx-wiggle 0.5s ease; }
-.fx-session { font-size: 11px; color: var(--text-secondary); }
 
 .fx-ribbon {
   display: block; width: 100%; height: 56px; margin-top: 6px;
@@ -118,15 +110,18 @@
   100% { opacity: 0; transform: translate(-50%, -40px) scale(1); }
 }
 
-/* ───────────── Gems ───────────── */
-.gem { vertical-align: middle; flex: none; }
+/* ───────────── Stickers ───────────── */
+.stk { vertical-align: middle; flex: none; overflow: visible; }
+.stk-sparkly .stk-sparks { animation: fx-twinkle 0.9s ease-in-out infinite alternate; transform-origin: 50px 50px; }
+.stk-sparkly { filter: drop-shadow(0 0 4px rgba(123, 92, 255, 0.45)); }
 .ls-extab-s { display: inline-flex; align-items: center; gap: 2px; }
 
 /* ───────────── Results ───────────── */
 .ls-result-box { max-height: calc(100vh - 32px); overflow-y: auto; }
 .ls-result-gem { display: flex; align-items: center; justify-content: center; gap: 14px; }
-.ls-result-gem .gem { animation: gem-in 0.7s cubic-bezier(.2, 1.6, .4, 1); }
-.ls-result-gem.gem-diamond .gem { filter: drop-shadow(0 0 10px #8fe3ff); }
+.ls-result-gem .stk { animation: gem-in 0.7s cubic-bezier(.2, 1.6, .4, 1); }
+.ls-result-gem.peel .stk { animation: stk-peel 0.9s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes stk-peel { 0% { transform: translate(60px, -40px) rotate(40deg) scale(1.5); opacity: 0; } 60% { transform: translate(0, 0) rotate(-8deg) scale(1.08); opacity: 1; } 100% { transform: none; } }
 .ls-result-gem-t { text-align: left; }
 .ls-result-gem-name { font-size: 22px; font-weight: 800; color: #2B2140; }
 .ls-result-gem .ls-result-stars { font-size: 26px; }
@@ -276,3 +271,81 @@
 .ls-gold-row.ok .ls-gold-v { color: #12897d; }
 .ls-gold-tip { margin-top: 6px; font-size: 13px; font-weight: 700; color: #b0571f; }
 .ls-gold-tip.good { color: #12897d; }
+
+/* ───────────── Forest Orchestra ───────────── */
+.fx-band { display: flex; align-items: center; gap: 8px; max-width: 200px; }
+.fx-band-pic { flex: none; width: 46px; height: 46px; font-size: 32px; line-height: 46px; text-align: center; }
+.fx-band-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fx-band-n { font-size: 18px; font-weight: 800; color: #b07a00; line-height: 1; }
+.fx-band-l { font-size: 11px; color: var(--text-secondary); line-height: 1.15; }
+.fx-band-bar { width: 110px; height: 8px; background: #eadfc8; border-radius: 4px; overflow: hidden; border: 1.5px solid #2B2140; }
+.fx-band-fill { height: 100%; width: 0; background: #ffb703; transition: width 0.4s; }
+.fx-band.bump .fx-band-pic { animation: fx-wiggle 0.5s ease; }
+.fx-band.bump .fx-band-n { animation: fx-popin 0.3s ease-out; }
+
+.orc-stage {
+  margin: 12px 0 4px; padding: 12px; border-radius: 14px; border: 2px solid #2B2140;
+  background: linear-gradient(180deg, #2f5d50 0%, #3f7a5f 62%, #8a5a2b 62%, #9c6a36 100%);
+  color: #fff;
+}
+.orc-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.orc-head .ls-eyebrow { color: #ffe58a; }
+.orc-count { font-size: 18px; font-weight: 800; }
+.ls-btn.orc-play { background: #ffc23d; color: #2B2140; border: 2px solid #2B2140; box-shadow: 0 3px 0 #2B2140; font-weight: 800; }
+.orc-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 10px; }
+.orc-slot { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.orc-slot svg { width: 100%; height: auto; max-width: 80px; }
+.orc-slot.joined svg { animation: fx-bounce 0.9s ease-in-out infinite alternate; }
+.orc-slot.joined:nth-child(2n) svg { animation-delay: 0.45s; }
+.orc-slot.next svg { filter: drop-shadow(0 0 6px #ffe58a); }
+.orc-name { font-size: 12px; font-weight: 800; }
+.orc-inst { font-size: 10px; opacity: 0.85; line-height: 1.1; }
+.orc-bar { height: 10px; margin-top: 10px; background: rgba(255,255,255,0.3); border-radius: 5px; overflow: hidden; border: 1.5px solid #2B2140; }
+.orc-bar-fill { height: 100%; background: #ffc23d; }
+.orc-hint { font-size: 12px; margin-top: 6px; }
+.orc-welcome {
+  display: flex; align-items: center; gap: 10px; margin-top: 12px; text-align: left;
+  background: #e6f7ef; border: 2px solid #2B2140; border-radius: 14px; padding: 8px 10px; animation: fx-popin 0.5s ease-out;
+}
+.orc-welcome-h { font-weight: 800; font-size: 16px; }
+.orc-welcome-s { font-size: 13px; }
+.ls-result-box .orc-play { margin-top: 8px; }
+
+/* ───────────── Sticker shelf + book ───────────── */
+.tr-shelf-stk { display: flex; gap: 10px; }
+.ls-btn.tr-book { margin-left: auto; font-weight: 800; background: #fff; border: 2px solid #2B2140; box-shadow: 0 3px 0 #2B2140; color: #2B2140; }
+.tr-sub-h { margin-top: 14px; }
+.stk-book {
+  background: #fff8ec; border: 3px solid #2B2140; border-radius: 20px; box-shadow: 0 10px 0 #2B2140;
+  width: 100%; max-width: 760px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; color: #2B2140;
+  padding: 16px;
+}
+.stk-book-head { display: flex; align-items: center; gap: 12px; }
+.stk-book-title { font-size: 22px; font-weight: 800; }
+.stk-book-count { font-size: 14px; color: var(--text-secondary); margin-right: auto; }
+.stk-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; }
+.stk-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.stk-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.stk-tab { font: inherit; font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 2px solid #2B2140; background: #fff; color: #2B2140; cursor: pointer; }
+.stk-tab.active { background: #7b5cff; color: #fff; }
+.stk-page {
+  overflow-y: auto; margin-top: 10px; padding: 10px; border-radius: 12px;
+  background: repeating-linear-gradient(180deg, #fffdf7 0 31px, #e9f1ff 31px 32px);
+  border: 2px dashed #c8bfb0;
+}
+.stk-row { display: grid; grid-template-columns: 170px 1fr; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee3cf; }
+.stk-row-t { font-weight: 700; font-size: 14px; }
+.stk-row-s { display: flex; flex-wrap: wrap; gap: 4px; }
+.stk-slot { transform: rotate(var(--r, 0deg)); }
+.stk-slot:nth-child(3n) { --r: -4deg; }
+.stk-slot:nth-child(3n + 1) { --r: 3deg; }
+
+@media (max-width: 640px) {
+  .fx-band { max-width: 150px; }
+  .fx-band-bar { width: 80px; }
+  .orc-row { grid-template-columns: repeat(4, 1fr); }
+  .stk-row { grid-template-columns: 1fr; }
+  .tr-shelf-head .ls-btn.tr-book { margin-left: 0; }
+}
+
+.tr-more { font-size: 13px; font-weight: 700; color: #7b5cff; margin-top: 6px; }
