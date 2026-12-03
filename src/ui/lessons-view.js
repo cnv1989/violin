@@ -14,10 +14,11 @@ import { midiToFrequency, getNoteInfo } from '../audio/note-utils.js';
 import { PlayFx } from './play-fx.js';
 import { showChest, treasureShelf } from './rewards-ui.js';
 import { stickerIcon, stickerBadge, showStickerBook, STRING_KINDS } from './stickers.js';
-import { playBand, welcomeCard, MUSICIANS } from './orchestra.js';
+import { playBand, playAlong, welcomeCard, MUSICIANS } from './orchestra.js';
+import { createCritter } from './critters.js';
 import {
   jarCount, addGolden, bestGolden, recordGolden, stickerFor, STICKER_LABEL, STICKER_RANK, HOLO_GOLDEN, claimChest,
-  resetRewards, takeNewFriends, friendsJoined,
+  resetRewards, takeNewFriends, friendsJoined, equipped,
 } from '../lessons/rewards-store.js';
 import { TakeRecorder, saveTake, getTake } from '../lessons/recordings.js';
 
@@ -834,6 +835,7 @@ export class LessonsView {
       t += dur;
     }
     this._demoUntil = performance.now() + (t - synth.ctx.currentTime) * 1000 + 300;
+    this.fx?.playAlong((t - synth.ctx.currentTime) * 1000);
     this.msgEl.textContent = 'Listen to how it should sound…';
     this.msgEl.className = 'ls-msg';
   }
@@ -847,6 +849,7 @@ export class LessonsView {
     const t = synth.ctx.currentTime + 0.05;
     for (const m of n.midis) synth.note(m, t, 1.2, 0.25);
     this._demoUntil = performance.now() + 1500;
+    this.fx?.playAlong(1300);
   }
 
   _startDrone() {
@@ -1452,6 +1455,11 @@ export class LessonsView {
     );
     if (newSt && bestSt !== 'none') stText.appendChild(el('div', 'ls-result-new', `New ${STICKER_LABEL[bestSt].toLowerCase()} for your sticker book!`));
     stRow.appendChild(stText);
+    // The string animal celebrates with the child (never sad: a try with no star gets an encouraging cheer)
+    const pal = createCritter(look.kind, { size: 104, mood: stars > 0 ? 'proud' : 'happy', hat: equipped('hat')?.id ?? null });
+    pal.classList.add('ls-result-pal');
+    stRow.appendChild(pal);
+    setTimeout(() => pal.react(runSt === 'sparkly' ? 'golden' : stars >= 3 ? 'great' : stars > 0 ? 'good' : 'almost'), 450);
     box.append(stRow, el('div', 'ls-result-acc', `${Math.round(acc * 100)}%`),
       el('div', 'ls-result-line', `${clean} of ${scored.length} notes in tune${improved ? ' · new best!' : ''}`));
 
@@ -1513,14 +1521,19 @@ export class LessonsView {
     // New Forest Orchestra friends (one per 50 golden notes): welcome them,
     // let the band play, and give a chest
     const newFriends = takeNewFriends(MUSICIANS.length);
+    const newPlayers = [];
     for (const fi of newFriends) {
-      box.appendChild(welcomeCard(MUSICIANS[fi]));
+      const wc = welcomeCard(MUSICIANS[fi]);
+      newPlayers.push(wc.critter);
+      box.appendChild(wc);
       if (claimChest(`band:${fi}`)) chests.push(`${MUSICIANS[fi].name.split(' ')[0]} brought you a present!`);
     }
     if (newFriends.length) {
-      setTimeout(() => playBand(this._getSynth(), friendsJoined(), this.settings.volume), 600);
+      // the new friend waves hello, then the whole band plays
+      const band = () => playAlong(newPlayers, playBand(this._getSynth(), friendsJoined(), this.settings.volume));
+      setTimeout(band, 1700);
       const hb = el('button', 'ls-btn orc-play', '▶ Hear your band');
-      hb.addEventListener('click', () => playBand(this._getSynth(), friendsJoined(), this.settings.volume));
+      hb.addEventListener('click', band);
       box.appendChild(hb);
       this._confetti();
     }

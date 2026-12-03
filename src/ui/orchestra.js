@@ -1,4 +1,4 @@
-import { svg, critterFace, drawInstrument, INK } from './critters.js';
+import { createCritter } from './critters.js';
 import { jarCount, friendsJoined, FRIEND_EVERY } from '../lessons/rewards-store.js';
 
 /**
@@ -25,17 +25,22 @@ export const MUSICIANS = [
   { kind: 'mouse', name: 'Mimi the Mouse', instrument: 'bells', plays: 'the bells' },
 ];
 
-/** A musician picture; `hidden` draws a mystery silhouette for friends still to come. */
-export function musicianSvg(m, { size = 64, hidden = false } = {}) {
-  const s = svg('svg', { viewBox: '0 0 104 104', width: size, height: size, class: `orc-mus${hidden ? ' mystery' : ''}` });
-  const g = svg('g', { transform: 'translate(0 2)' }, s);
-  critterFace(g, m.kind, { mono: hidden });
-  drawInstrument(g, m.instrument);
-  if (hidden) {
-    svg('circle', { cx: 52, cy: 56, r: 50, fill: '#2B2140', opacity: 0.55 }, s);
-    svg('text', { x: 52, y: 70, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 800, fill: '#fff' }, s, '?');
+/** A musician with its instrument; `hidden` shows a mystery friend who has not joined yet. */
+export function musicianSvg(m, { size = 64, hidden = false, mood = 'idle' } = {}) {
+  const c = createCritter(m.kind, { size, instrument: m.instrument, mystery: hidden, animated: !hidden, mood });
+  c.classList.add('orc-mus');
+  if (hidden) c.classList.add('mystery');
+  return c;
+}
+
+/** The band is playing: these musicians play along for `sec` seconds, then rest. */
+export function playAlong(critters, sec) {
+  if (!sec) return;
+  for (const c of critters) {
+    c.setMood('play');
+    clearTimeout(c._restT);
+    c._restT = setTimeout(() => c.setMood('idle'), sec * 1000);
   }
-  return s;
 }
 
 /** Where the child is on the way to the next friend. */
@@ -151,7 +156,8 @@ export function orchestraStage({ onPlay }) {
   const title = el('div', 'orc-title');
   title.append(el('div', 'ls-eyebrow', 'My Forest Orchestra'), el('div', 'orc-count', `${p.joined} of ${MUSICIANS.length} friends`));
   const play = el('button', 'ls-btn orc-play', '▶ Hear my band');
-  play.addEventListener('click', () => onPlay?.(p.joined, box));
+  const players = [];
+  play.addEventListener('click', () => playAlong(players, onPlay?.(p.joined, box)));
   head.append(title, play);
   box.appendChild(head);
 
@@ -159,7 +165,9 @@ export function orchestraStage({ onPlay }) {
   MUSICIANS.forEach((m, i) => {
     const joined = i < p.joined;
     const slot = el('div', `orc-slot${joined ? ' joined' : ''}${i === p.joined ? ' next' : ''}`);
-    slot.appendChild(musicianSvg(m, { size: 72, hidden: !joined }));
+    const pic = musicianSvg(m, { size: 72, hidden: !joined });
+    if (joined) players.push(pic);
+    slot.appendChild(pic);
     slot.appendChild(el('div', 'orc-name', joined ? m.name.split(' ')[0] : i === p.joined ? 'Next friend' : '???'));
     slot.appendChild(el('div', 'orc-inst', joined ? m.plays : `at ${(i + 1) * FRIEND_EVERY} golden notes`));
     row.appendChild(slot);
@@ -175,14 +183,15 @@ export function orchestraStage({ onPlay }) {
   return box;
 }
 
-/** "A new friend joined!" card for the results screen. */
+/** "A new friend joined!" card for the results screen. `card.critter` is the friend's avatar. */
 export function welcomeCard(m) {
   const c = el('div', 'orc-welcome');
-  c.appendChild(musicianSvg(m, { size: 84 }));
+  const pic = musicianSvg(m, { size: 96 });
+  c.critter = pic;
+  c.appendChild(pic);
+  setTimeout(() => pic.react('hello'), 350);
   const t = el('div', 'orc-welcome-t');
   t.append(el('div', 'orc-welcome-h', `🎉 ${m.name} joined your band!`), el('div', 'orc-welcome-s', `Your golden notes brought a new friend. ${m.name.split(' ')[0]} plays ${m.plays}. Listen!`));
   c.appendChild(t);
   return c;
 }
-
-export { INK };

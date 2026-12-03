@@ -1,11 +1,14 @@
 import { STRING_COLORS } from './staff.js';
 import { equipped } from '../lessons/rewards-store.js';
-import { drawFeatures } from './critters.js';
+import { createCritter } from './critters.js';
+import { svg, INK } from './svg.js';
 import { musicianSvg, bandProgress } from './orchestra.js';
 
 /**
  * Live "juice" while a child plays:
- *  - a string animal (G bear, D dog, A cat, E bird) that reacts to the sound,
+ *  - a string animal (G bear, D dog, A cat, E bird) that reacts to the sound:
+ *    happy when the note is in tune, curious when it drifts, a cheer for
+ *    every good note, and it plays its own violin while the app demonstrates,
  *  - a balloon that inflates while the note is held in tune and pops with
  *    sparkles on a Golden note,
  *  - a sound ribbon: smooth and wide for an even bow, wobbly when the pitch
@@ -14,14 +17,6 @@ import { musicianSvg, bandProgress } from './orchestra.js';
  *    next Forest Orchestra friend is.
  */
 
-const NS = 'http://www.w3.org/2000/svg';
-function svg(tag, attrs = {}, parent = null, text = null) {
-  const n = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-  if (text != null) n.textContent = text;
-  if (parent) parent.appendChild(n);
-  return n;
-}
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -29,7 +24,8 @@ function el(tag, cls, text) {
   return e;
 }
 
-const INK = '#2B2140';
+/** How big the string animal is drawn (CSS makes it smaller on phones). */
+const CRITTER_SIZE = 112;
 /** Bright balloon colours per string (G, D, A, E), matching the animals. */
 const BALLOON = ['#ff8a3d', '#4d9de0', '#ffc23d', '#ff6a8e'];
 export const ANIMALS = [
@@ -80,10 +76,14 @@ export class PlayFx {
     this.root = el('div', 'fx-root');
 
     // Animal
-    this.critterBox = el('div', 'fx-critter idle');
+    this.critterBox = el('div', 'fx-critter');
     this.bubble = el('div', 'fx-bubble hidden');
-    this.critterBox.appendChild(this.bubble);
-    this._buildCritter();
+    this.critterSlot = el('div', 'fx-critter-slot');
+    this.critterBox.append(this.bubble, this.critterSlot);
+    /** One avatar per string animal, plus one with a violin, made on demand. */
+    this._critters = {};
+    this._hat = null;
+    this._playUntil = 0;
     this.nameEl = el('div', 'fx-critter-name', '');
     this.critterBox.appendChild(this.nameEl);
 
@@ -131,47 +131,6 @@ export class PlayFx {
 
   // ───────────── Building the pictures ─────────────
 
-  _buildCritter() {
-    const s = svg('svg', { viewBox: '0 0 100 100', class: 'fx-critter-svg' });
-    this.critterG = svg('g', { class: 'fx-crit' }, s);
-    const g = this.critterG;
-    this.earsG = svg('g', {}, g);
-    this.bodyC = svg('ellipse', { cx: 50, cy: 60, rx: 32, ry: 30, stroke: INK, 'stroke-width': 3 }, g);
-    this.bellyC = svg('ellipse', { cx: 50, cy: 70, rx: 18, ry: 14 }, g);
-    // eyes
-    this.eyesG = svg('g', { class: 'fx-eyes' }, g);
-    for (const x of [38, 62]) {
-      svg('ellipse', { cx: x, cy: 52, rx: 7, ry: 8, fill: '#fff', stroke: INK, 'stroke-width': 2 }, this.eyesG);
-      svg('circle', { cx: x + 1, cy: 54, r: 4, fill: INK }, this.eyesG);
-      svg('circle', { cx: x + 2.5, cy: 52, r: 1.4, fill: '#fff' }, this.eyesG);
-      svg('circle', { cx: x - 0.5, cy: 56, r: 0.8, fill: '#fff' }, this.eyesG);
-    }
-    // happy eyes (^ ^)
-    this.happyEyes = svg('g', { class: 'fx-eyes-happy' }, g);
-    for (const x of [38, 62]) svg('path', { d: `M${x - 6},55 Q${x},46 ${x + 6},55`, fill: 'none', stroke: INK, 'stroke-width': 3, 'stroke-linecap': 'round' }, this.happyEyes);
-    svg('ellipse', { cx: 30, cy: 64, rx: 5, ry: 3, fill: '#FF7E9D', opacity: 0.7 }, g);
-    svg('ellipse', { cx: 70, cy: 64, rx: 5, ry: 3, fill: '#FF7E9D', opacity: 0.7 }, g);
-    this.noseG = svg('g', {}, g);
-    // mouths
-    svg('path', { d: 'M43,68 Q50,74 57,68', fill: 'none', stroke: INK, 'stroke-width': 2.5, 'stroke-linecap': 'round', class: 'fx-mouth calm' }, g);
-    svg('path', { d: 'M41,67 Q50,82 59,67 Z', fill: '#c0394b', stroke: INK, 'stroke-width': 2.5, 'stroke-linejoin': 'round', class: 'fx-mouth big' }, g);
-    svg('ellipse', { cx: 50, cy: 71, rx: 3.5, ry: 4, fill: '#c0394b', stroke: INK, 'stroke-width': 2, class: 'fx-mouth oh' }, g);
-    // hat slot
-    this.hatG = svg('g', { class: 'fx-hat' }, g);
-    // sparkles for golden notes
-    this.sparkG = svg('g', { class: 'fx-sparks' }, s);
-    for (const [x, y, r] of [[12, 22, 5], [88, 18, 6], [90, 70, 4], [8, 74, 4]]) {
-      svg('path', { d: `M${x},${y - r} L${x + r * 0.3},${y - r * 0.3} L${x + r},${y} L${x + r * 0.3},${y + r * 0.3} L${x},${y + r} L${x - r * 0.3},${y + r * 0.3} L${x - r},${y} L${x - r * 0.3},${y - r * 0.3} Z`, fill: '#ffc23d', stroke: INK, 'stroke-width': 1 }, this.sparkG);
-    }
-    this.critterBox.appendChild(s);
-  }
-
-  _drawAnimal(a) {
-    this.earsG.innerHTML = '';
-    this.noseG.innerHTML = '';
-    drawFeatures(this.earsG, this.noseG, a.kind, a);
-  }
-
   _buildBalloon() {
     const s = svg('svg', { viewBox: '0 0 100 130', class: 'fx-balloon-svg' });
     this.balloonG = svg('g', { class: 'fx-bal' }, s);
@@ -200,9 +159,7 @@ export class PlayFx {
     if (i === this._animal) return;
     this._animal = i;
     const a = ANIMALS[i];
-    this.bodyC.setAttribute('fill', a.body);
-    this.bellyC.setAttribute('fill', a.belly);
-    this._drawAnimal(a);
+    this._showCritter();
     this.nameEl.textContent = a.short;
     this.nameEl.style.color = STRING_COLORS[i];
     if (!equipped('balloon')) this.balloonShape.setAttribute('fill', BALLOON[i]);
@@ -211,7 +168,46 @@ export class PlayFx {
     if (!this._met.has(i)) {
       this._met.add(i);
       this.say(a.intro, 2800);
+      this.critter.react('hello');
     }
+  }
+
+  /** Put the right avatar on screen: the current string animal, with its violin while it plays along. */
+  _showCritter() {
+    const playing = performance.now() < this._playUntil;
+    const i = this._animal ?? 2;
+    const key = playing ? `violin${i}` : `${i}`;
+    const mood = playing ? 'play' : this._mood;
+    let c = this._critters[key];
+    if (!c) {
+      c = this._critters[key] = createCritter(ANIMALS[i].kind, { size: CRITTER_SIZE, mood, hat: this._hat, instrument: playing ? 'violin' : null });
+    }
+    if (c !== this.critter) {
+      this.critter?.remove();
+      this.critterSlot.appendChild(c);
+      this.critter = c;
+    }
+    c.setHat(this._hat);
+    c.setMood(mood);
+  }
+
+  /** The animal picks up its violin and plays along for `ms` (while the app demonstrates a tune). */
+  playAlong(ms) {
+    this._playUntil = performance.now() + ms;
+    this._showCritter();
+    clearTimeout(this._playT);
+    this._playT = setTimeout(() => { this._playUntil = 0; this._showCritter(); }, ms);
+  }
+
+  _stopPlayAlong() {
+    if (!this._playUntil) return;
+    clearTimeout(this._playT);
+    this._playUntil = 0;
+    this._showCritter();
+  }
+
+  _react(name) {
+    if (performance.now() >= this._playUntil) this.critter.react(name);
   }
 
   applyTreasures() {
@@ -219,12 +215,8 @@ export class PlayFx {
     this.balloonShape.setAttribute('d', this._balloonPath(b?.shape));
     this.balloonShape.setAttribute('fill', b?.color ?? BALLOON[this._animal ?? 2]);
     this._ribbon = equipped('ribbon')?.id ?? null;
-    this._drawHat(equipped('hat')?.id ?? null);
-  }
-
-  _drawHat(id) {
-    this.hatG.innerHTML = '';
-    drawHat(this.hatG, id);
+    this._hat = equipped('hat')?.id ?? null;
+    this.critter?.setHat(this._hat);
   }
 
   /** Show golden notes on the way to the next Forest Orchestra friend. */
@@ -271,8 +263,7 @@ export class PlayFx {
     if (mood !== this._mood && now - this._moodSince > 180) {
       this._mood = mood;
       this._moodSince = now;
-      this.critterBox.classList.remove('idle', 'happy', 'curious');
-      this.critterBox.classList.add(mood);
+      if (now >= this._playUntil) this.critter.setMood(mood);
     }
     this._drawRibbon(freq, cents, inTune, tone);
   }
@@ -344,6 +335,7 @@ export class PlayFx {
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       this._pop(tier === 'golden' ? 'Golden!' : tier === 'great' ? 'Great!' : 'Good!', tier);
       this._balloon(tier === 'golden' ? 'pop' : 'float');
+      this._react(tier);
       if (tier !== 'good') this.say(pick(CHEERS[tier]));
       if (tier === 'golden') soundSec = chime(synth, [96, 100, 103, 108], { vol });
       else if (tier === 'great') soundSec = chime(synth, [96, 103], { vol: vol * 0.8 });
@@ -358,7 +350,10 @@ export class PlayFx {
     } else {
       this.combo = 0;
       this._balloon('shrink');
-      if (tier === 'late') this.say('Almost!');
+      if (tier === 'late') {
+        this.say('Almost!');
+        this._react('almost');
+      }
     }
     this.comboN.textContent = String(this.combo);
     this.comboEl.classList.toggle('hidden', this.combo < 2);
@@ -372,6 +367,7 @@ export class PlayFx {
     this.setGrowth(0, false);
     this.clearRibbon();
     this.bubble.classList.add('hidden');
+    this._stopPlayAlong();
   }
 
   say(text, ms = 1400) {
@@ -404,29 +400,4 @@ export function balloonPath(shape) {
   if (shape === 'heart') return 'M50,90 C20,68 10,48 18,32 C26,16 44,18 50,32 C56,18 74,16 82,32 C90,48 80,68 50,90 Z';
   if (shape === 'star') return 'M50,8 L61,36 L91,37 L67,56 L76,86 L50,69 L24,86 L33,56 L9,37 L39,36 Z';
   return 'M50,90 C22,88 14,60 16,46 C18,22 34,10 50,10 C66,10 82,22 84,46 C86,60 78,88 50,90 Z';
-}
-
-/** Draw a hat treasure into an SVG group (critter coordinates, 0..100). */
-export function drawHat(g, id) {
-  const ink = { stroke: INK, 'stroke-width': 2.5, 'stroke-linejoin': 'round' };
-  if (id === 'hat-party') {
-    svg('path', { d: 'M38,32 L50,4 L62,32 Z', fill: '#7b5cff', ...ink }, g);
-    svg('path', { d: 'M42,24 L58,24 M45,16 L55,16', stroke: '#ffc23d', 'stroke-width': 3 }, g);
-    svg('circle', { cx: 50, cy: 4, r: 4, fill: '#ff6a8e', ...ink }, g);
-  } else if (id === 'hat-bow') {
-    svg('path', { d: 'M50,28 L34,18 L34,38 Z M50,28 L66,18 L66,38 Z', fill: '#ff6a8e', ...ink }, g);
-    svg('circle', { cx: 50, cy: 28, r: 5, fill: '#ff4d6d', ...ink }, g);
-  } else if (id === 'hat-flower') {
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      svg('circle', { cx: 68 + Math.cos(a) * 7, cy: 28 + Math.sin(a) * 7, r: 6, fill: '#fff', ...ink }, g);
-    }
-    svg('circle', { cx: 68, cy: 28, r: 5, fill: '#ffc23d', ...ink }, g);
-  } else if (id === 'hat-crown') {
-    svg('path', { d: 'M32,32 L30,12 L41,22 L50,8 L59,22 L70,12 L68,32 Z', fill: '#ffc23d', ...ink }, g);
-    svg('circle', { cx: 50, cy: 24, r: 3, fill: '#ff6a8e' }, g);
-  } else if (id === 'hat-wizard') {
-    svg('path', { d: 'M30,32 L70,32 L56,26 L48,0 L42,26 Z', fill: '#3d348b', ...ink }, g);
-    svg('path', { d: 'M48,16 l2,-4 l2,4 l-4,-2 h4 z', fill: '#ffc23d' }, g);
-  }
 }

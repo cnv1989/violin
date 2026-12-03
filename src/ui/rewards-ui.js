@@ -3,7 +3,8 @@ import {
   ownedCards, giveCard, pickRiddle, recordRiddle,
 } from '../lessons/rewards-store.js';
 import { MUSIC_CARDS, CARD_CATS, cardAnswer } from '../lessons/music-cards.js';
-import { balloonPath, drawHat, chime } from './play-fx.js';
+import { balloonPath, chime } from './play-fx.js';
+import { createCritter } from './critters.js';
 import { stickerIcon } from './stickers.js';
 import { orchestraStage } from './orchestra.js';
 
@@ -27,6 +28,12 @@ function el(tag, cls, text) {
 
 /** Picture of a treasure item. */
 export function treasureIcon(t, size = 56) {
+  if (t?.kind === 'hat') {
+    // a hat is shown on Ava the cat, the way it will be worn
+    const c = createCritter('cat', { size, crop: 'face', hat: t.id, animated: false, mood: 'happy' });
+    c.classList.add('tr-icon');
+    return c;
+  }
   const s = svg('svg', { viewBox: '0 0 100 100', width: size, height: size, class: 'tr-icon' });
   if (!t) {
     svg('circle', { cx: 50, cy: 50, r: 34, fill: '#e2dace', stroke: '#c8bfb0', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, s);
@@ -48,9 +55,6 @@ export function treasureIcon(t, size = 56) {
     stops.forEach((c, i) => svg('stop', { offset: `${(i / (stops.length - 1)) * 100}%`, 'stop-color': c }, grad));
     svg('path', { d: 'M8,60 C25,30 40,30 50,50 C60,70 75,70 92,40', fill: 'none', stroke: INK, 'stroke-width': 18, 'stroke-linecap': 'round' }, s);
     svg('path', { d: 'M8,60 C25,30 40,30 50,50 C60,70 75,70 92,40', fill: 'none', stroke: `url(#${id})`, 'stroke-width': 12, 'stroke-linecap': 'round' }, s);
-  } else {
-    const g = svg('g', { transform: 'translate(0 22)' }, s);
-    drawHat(g, t.id);
   }
   return s;
 }

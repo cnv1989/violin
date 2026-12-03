@@ -9,24 +9,11 @@
   padding: 10px 12px 8px;
   overflow: hidden;
 }
-.fx-top { display: grid; grid-template-columns: 110px 1fr auto; align-items: end; gap: 8px; min-height: 120px; }
+.fx-top { display: grid; grid-template-columns: 122px 1fr auto; align-items: end; gap: 8px; min-height: 132px; }
 .fx-critter { position: relative; text-align: center; }
-.fx-critter-svg { width: 100px; height: 100px; overflow: visible; display: block; margin: 0 auto; }
-.fx-crit { transform-origin: 50px 90px; transition: transform 0.25s ease; }
+.fx-critter-slot { display: flex; justify-content: center; }
+.fx-critter .crit { width: 112px; height: 112px; flex: none; }
 .fx-critter-name { font-weight: 700; font-size: 13px; margin-top: -2px; letter-spacing: 0.5px; }
-.fx-mouth.big, .fx-mouth.oh, .fx-eyes-happy { display: none; }
-.fx-critter.happy .fx-mouth.calm, .fx-critter.curious .fx-mouth.calm { display: none; }
-.fx-critter.happy .fx-mouth.big { display: inline; }
-.fx-critter.happy .fx-eyes { display: none; }
-.fx-critter.happy .fx-eyes-happy { display: inline; }
-.fx-critter.curious .fx-mouth.oh { display: inline; }
-.fx-critter.happy .fx-crit { animation: fx-bounce 0.5s ease-in-out infinite alternate; }
-.fx-critter.curious .fx-crit { transform: rotate(-9deg); }
-.fx-critter.idle .fx-eyes { animation: fx-blink 4s infinite; transform-origin: 50px 53px; }
-.fx-sparks { opacity: 0; transition: opacity 0.3s; }
-.fx-critter.happy .fx-sparks { opacity: 1; animation: fx-twinkle 0.8s ease-in-out infinite alternate; transform-origin: 50px 50px; }
-@keyframes fx-bounce { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-7px) scale(1.03, 0.97); } }
-@keyframes fx-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 @keyframes fx-twinkle { from { transform: scale(0.85) rotate(-6deg); } to { transform: scale(1.08) rotate(6deg); } }
 
 .fx-bubble {
@@ -119,6 +106,7 @@
 /* ───────────── Results ───────────── */
 .ls-result-box { max-height: calc(100vh - 32px); overflow-y: auto; }
 .ls-result-gem { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.ls-result-pal { flex: none; }
 .ls-result-gem .stk { animation: gem-in 0.7s cubic-bezier(.2, 1.6, .4, 1); }
 .ls-result-gem.peel .stk { animation: stk-peel 0.9s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes stk-peel { 0% { transform: translate(60px, -40px) rotate(40deg) scale(1.5); opacity: 0; } 60% { transform: translate(0, 0) rotate(-8deg) scale(1.08); opacity: 1; } 100% { transform: none; } }
@@ -198,8 +186,9 @@
 .tr-hint { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
 
 @media (max-width: 640px) {
-  .fx-top { grid-template-columns: 84px 1fr auto; min-height: 100px; }
-  .fx-critter-svg { width: 80px; height: 80px; }
+  .fx-top { grid-template-columns: 92px 1fr auto; min-height: 108px; }
+  .fx-critter .crit { width: 88px; height: 88px; }
+  .ls-result-pal { width: 84px; height: 84px; }
   .fx-balloon, .fx-balloon-svg { height: 100px; }
   .fx-bubble { left: 52px; font-size: 13px; }
   .fx-pop { font-size: 24px; }
@@ -208,7 +197,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fx-critter.happy .fx-crit, .tr-chest:not(.open), .ls-btn.chest, .fx-critter.happy .fx-sparks { animation: none; }
+  .tr-chest:not(.open), .ls-btn.chest { animation: none; }
 }
 
 /* ───────────── Learning rewards: riddles, Music Cards, Golden checklist ───────────── */
@@ -295,8 +284,6 @@
 .orc-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 10px; }
 .orc-slot { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .orc-slot svg { width: 100%; height: auto; max-width: 80px; }
-.orc-slot.joined svg { animation: fx-bounce 0.9s ease-in-out infinite alternate; }
-.orc-slot.joined:nth-child(2n) svg { animation-delay: 0.45s; }
 .orc-slot.next svg { filter: drop-shadow(0 0 6px #ffe58a); }
 .orc-name { font-size: 12px; font-weight: 800; }
 .orc-inst { font-size: 10px; opacity: 0.85; line-height: 1.1; }

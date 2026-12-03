@@ -1,4 +1,5 @@
-import { svg, critterFace, INK } from './critters.js';
+import { createCritter } from './critters.js';
+import { svg, INK } from './svg.js';
 import { STICKER_LABEL } from '../lessons/rewards-store.js';
 
 /**
@@ -15,6 +16,8 @@ function el(tag, cls, text) {
 }
 
 export const STRING_KINDS = ['bear', 'dog', 'cat', 'bird'];
+/** Side of the animal's face picture inside the 100-unit sticker. */
+const FACE = 74;
 const BG = { bear: '#fde3cc', dog: '#dcebff', cat: '#fff3c2', bird: '#ffe0e6' };
 
 /** The little skill badge on a sticker, by exercise check. */
@@ -56,7 +59,12 @@ export function stickerIcon(level, { kind = 'cat', badge = '♪', size = 48, lab
   const clip = svg('clipPath', { id: `${id}c` }, defs);
   svg('circle', { cx: 50, cy: 50, r: 41 }, clip);
   const face = svg('g', { 'clip-path': `url(#${id}c)` }, s);
-  critterFace(svg('g', { transform: 'translate(13 10) scale(0.74)' }, face), kind, { mono: level === 'plain', smile: level === 'sparkly' ? 'big' : 'calm' });
+  const pic = createCritter(kind, { size: FACE, crop: 'face', mono: level === 'plain', animated: false, mood: level === 'sparkly' ? 'proud' : 'idle' });
+  // nested in the sticker's own coordinates
+  pic.style.width = '';
+  pic.style.height = '';
+  for (const [k, v] of Object.entries({ x: 50 - FACE / 2, y: 50 - FACE / 2, width: FACE, height: FACE })) pic.setAttribute(k, v);
+  face.appendChild(pic);
   if (level === 'shiny' || level === 'sparkly') {
     svg('path', { d: 'M22,34 C26,20 40,12 54,12', fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0.8 }, s);
   }

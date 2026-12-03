@@ -1,0 +1,26 @@
+/* BASELINE ("before"): the app's current animation, under the contract's names. */
+.crit { overflow: visible; display: block; }
+.crit .crit-big, .crit .crit-oh, .crit .crit-eyes-happy { display: none; }
+.crit[data-mood="happy"] .crit-calm, .crit[data-mood="proud"] .crit-calm, .crit[data-mood="curious"] .crit-calm { display: none; }
+.crit[data-mood="happy"] .crit-big, .crit[data-mood="proud"] .crit-big { display: inline; }
+.crit[data-mood="happy"] .crit-eyes, .crit[data-mood="proud"] .crit-eyes { display: none; }
+.crit[data-mood="happy"] .crit-eyes-happy, .crit[data-mood="proud"] .crit-eyes-happy { display: inline; }
+.crit[data-mood="curious"] .crit-oh { display: inline; }
+.crit .crit-all { transform-box: view-box; transform-origin: 50px 60px; }
+.crit[data-mood="curious"] .crit-all { transform: rotate(-9deg); }
+.crit .crit-eyes { transform-box: view-box; transform-origin: 50px 53px; }
+.crit .crit-sparks { opacity: 0; transform-box: view-box; transform-origin: 50px 50px; }
+.crit[data-mood="happy"] .crit-sparks, .crit[data-mood="proud"] .crit-sparks { opacity: 1; }
+
+.crit:not(.crit-static)[data-mood="happy"] .crit-all, .crit:not(.crit-static)[data-mood="proud"] .crit-all { animation: crit-bounce 0.5s ease-in-out infinite alternate; }
+.crit:not(.crit-static)[data-mood="play"] .crit-all { animation: crit-bounce 0.9s ease-in-out infinite alternate; }
+.crit:not(.crit-static)[data-mood="idle"] .crit-eyes { animation: crit-blink 4s infinite; }
+.crit:not(.crit-static)[data-mood="happy"] .crit-sparks, .crit:not(.crit-static)[data-mood="proud"] .crit-sparks { animation: crit-twinkle 0.8s ease-in-out infinite alternate; }
+
+@keyframes crit-bounce { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-7px) scale(1.03, 0.97); } }
+@keyframes crit-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes crit-twinkle { from { transform: scale(0.85) rotate(-6deg); } to { transform: scale(1.08) rotate(6deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .crit .crit-all, .crit .crit-eyes, .crit .crit-sparks { animation: none !important; }
+}
