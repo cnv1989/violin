@@ -3,7 +3,11 @@ import { parseNotes, assignFingering, noteLabel, VIOLIN_STRINGS } from '../lesso
 import {
   getExercise, recordRun, lessonStars, isLessonComplete, isLessonUnlocked, nextLesson,
   levelProgress, overallProgress, getLessonSettings, saveLessonSettings, resetLessonProgress,
+  recordPractice, practiceStats, todayPlan, markPlanProgress,
 } from '../lessons/lesson-store.js';
+import { StaffView } from './staff.js';
+import { BowCoach } from './bow-coach.js';
+import { ToneAnalyzer, toneAdvice } from '../audio/tone-analyzer.js';
 import { SongSynth } from '../audio/song-synth.js';
 import { midiToFrequency, getNoteInfo } from '../audio/note-utils.js';
 
@@ -158,7 +162,11 @@ export class LessonsView {
     this.root = el('div', 'ls-root');
     this.browserEl = el('div', 'ls-browser');
     this.playerEl = el('div', 'ls-player hidden');
-    this.root.append(this.browserEl, this.playerEl);
+    this.coachEl = el('div', 'ls-coachview hidden');
+    this.root.append(this.browserEl, this.playerEl, this.coachEl);
+    this.tone = new ToneAnalyzer();
+    this._practiceMs = 0;
+    this._lastFrame = performance.now();
     container.appendChild(this.root);
 
     this._run = null;      // active practice run
@@ -173,8 +181,13 @@ export class LessonsView {
     return !!this._run && this._run.state !== 'done';
   }
 
+  /** True while the free-practice Bow Coach is open. */
+  get coaching() {
+    return !this.coachEl.classList.contains('hidden');
+  }
+
   get listening() {
-    return !this.playerEl.classList.contains('hidden');
+    return !this.playerEl.classList.contains('hidden') || !this.coachEl.classList.contains('hidden');
   }
 
   // ───────────── Browser ─────────────
@@ -210,6 +223,7 @@ export class LessonsView {
     actions.append(cont, unlock);
     top.append(titleBox, stats, actions);
     b.appendChild(top);
+    b.appendChild(this._renderToday());
 
     LEVELS.forEach((level, li) => {
       const sec = el('section', 'ls-level');
@@ -267,6 +281,109 @@ export class LessonsView {
     return s;
   }
 
+  // ───────────── Today's practice + Bow Coach view ─────────────
+
+  _renderToday() {
+    const box = el('section', 'ls-today');
+    const ps = practiceStats();
+    const left = el('div', 'ls-today-left');
+    left.append(el('div', 'ls-eyebrow', 'Today’s practice'));
+    const goal = el('div', 'ls-goal');
+    const pct = Math.min(1, ps.todayMin / ps.goalMin);
+    goal.style.setProperty('--pct', `${pct * 360}deg`);
+    goal.append(el('span', 'ls-goal-v', `${Math.floor(ps.todayMin)}`), el('span', 'ls-goal-n', `of ${ps.goalMin} min`));
+    const streak = el('div', 'ls-streak', ps.streak > 0 ? `🔥 ${ps.streak}-day streak` : 'Start a streak today!');
+    const coachBtn = el('button', 'ls-btn', '🎻 Bow Coach');
+    coachBtn.addEventListener('click', () => this.openCoach());
+    left.append(goal, streak, coachBtn);
+
+    const list = el('ol', 'ls-plan');
+    const kindLabel = { warmup: 'Warm-up · bow', review: 'Review', new: 'New' };
+    for (const it of todayPlan()) {
+      const entry = ALL_LESSONS.find(x => x.lesson.id === it.lessonId);
+      if (!entry) continue;
+      const ex = entry.lesson.exercises[it.ex];
+      const li = el('li', `ls-plan-item${it.done ? ' done' : ''}`);
+      const btn = el('button', 'ls-plan-btn');
+      btn.append(
+        el('span', 'ls-plan-check', it.done ? '✓' : ''),
+        el('span', 'ls-plan-kind', kindLabel[it.kind]),
+        el('span', 'ls-plan-title', `${entry.lesson.title}: ${ex?.title ?? ''}`),
+      );
+      btn.addEventListener('click', () => this.openLesson(it.lessonId, it.ex));
+      li.appendChild(btn);
+      list.appendChild(li);
+    }
+    const right = el('div', 'ls-today-right');
+    right.append(el('div', 'ls-today-hint', 'A good session: warm up your bow, review something you know, then learn something new.'), list);
+    box.append(left, right);
+    return box;
+  }
+
+  openCoach() {
+    this.browserEl.classList.add('hidden');
+    this.playerEl.classList.add('hidden');
+    this.coachEl.classList.remove('hidden');
+    this.coachEl.innerHTML = '';
+    const head = el('div', 'ls-phead');
+    const back = el('button', 'ls-btn ghost', '‹ Back');
+    back.addEventListener('click', () => this.closeCoach());
+    const titles = el('div', 'ls-ptitles');
+    titles.append(
+      el('div', 'ls-eyebrow', 'Free practice'),
+      el('h2', 'ls-h2', 'Bow Coach'),
+      el('p', 'ls-psum', 'Play long notes on any string. The coach listens to your tone and shows which lane of the bow highway your sound comes from: bridge, sweet spot or fingerboard. It also checks for scratchy or airy sounds and an even bow.'),
+    );
+    head.append(back, titles);
+    const tips = el('details', 'ls-tips');
+    tips.open = true;
+    tips.appendChild(el('summary', null, 'How to get a beautiful tone'));
+    const ul = el('ul');
+    for (const t of [
+      'Contact point: keep the bow in the middle lane, halfway between bridge and fingerboard.',
+      'Weight: let your arm’s weight sink into the string through the index finger. Don’t squeeze.',
+      'Speed: the more bow speed, the further from the bridge; the more weight, the closer to it.',
+      'Straight bow: the bow should stay parallel to the bridge. Watch it in a mirror!',
+      'Calibrate first: play your best sound, then near the fingerboard, then near the bridge.',
+    ]) ul.appendChild(el('li', null, t));
+    tips.appendChild(ul);
+    const stage = el('div', 'ls-coach-stage');
+    this.bigCoach = new BowCoach(stage, this.tone);
+    this.coachEl.append(head, tips, stage);
+    this.tone.reset();
+    this.onPlayingChange?.(true);
+    window.scrollTo({ top: 0 });
+  }
+
+  closeCoach() {
+    this._flushPractice();
+    this.coachEl.classList.add('hidden');
+    this.browserEl.classList.remove('hidden');
+    this.onPlayingChange?.(false);
+    this._renderBrowser();
+  }
+
+  _flushPractice() {
+    if (this._practiceMs > 0) recordPractice(this._practiceMs);
+    this._practiceMs = 0;
+  }
+
+  _confetti() {
+    const layer = el('div', 'ls-confetti');
+    const colors = ['#c46a2a', '#3f7cc4', '#b08a1e', '#c24848', '#228b22', '#9b7fcf'];
+    for (let i = 0; i < 80; i++) {
+      const c = el('i');
+      c.style.left = `${Math.random() * 100}%`;
+      c.style.background = colors[i % colors.length];
+      c.style.animationDelay = `${Math.random() * 0.6}s`;
+      c.style.animationDuration = `${1.6 + Math.random() * 1.4}s`;
+      c.style.setProperty('--drift', `${(Math.random() - 0.5) * 200}px`);
+      layer.appendChild(c);
+    }
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 3600);
+  }
+
   // ───────────── Lesson player ─────────────
 
   openLesson(lessonId, exIndex = null) {
@@ -281,6 +398,7 @@ export class LessonsView {
       if (exIndex < 0) exIndex = 0;
     }
     this.browserEl.classList.add('hidden');
+    this.coachEl.classList.add('hidden');
     this.playerEl.classList.remove('hidden');
     this._buildPlayer();
     this.selectExercise(exIndex);
@@ -288,6 +406,7 @@ export class LessonsView {
   }
 
   closeLesson() {
+    this._flushPractice();
     this._stopRun();
     this._stopDrone();
     this._synth?.stopAll();
@@ -326,6 +445,19 @@ export class LessonsView {
     this.exTabs = el('div', 'ls-extabs');
     p.appendChild(this.exTabs);
 
+    // Sheet music for the exercise
+    const staffBox = el('div', 'ls-staff-box');
+    const staffHead = el('div', 'ls-staff-head');
+    staffHead.append(el('span', 'ls-eyebrow', 'Music'));
+    this.namesCb = this._checkbox(staffHead, 'Letter names', this.settings.showNames, (v) => {
+      this.settings.showNames = v;
+      this._persist();
+      this.staff.setShowNames(v && !this.exercise?.reading);
+    });
+    staffBox.appendChild(staffHead);
+    this.staff = new StaffView(staffBox);
+    p.appendChild(staffBox);
+
     const main = el('div', 'ls-main');
     // Left: target + meter + strip
     const stage = el('div', 'ls-stage');
@@ -350,13 +482,14 @@ export class LessonsView {
     meter.append(this.meterZone, el('div', 'ls-meter-center'), this.meterNeedle);
     this.detEl = el('div', 'ls-detected', 'Listening…');
 
-    this.strip = el('div', 'ls-strip');
+    stage.append(this.exTitle, this.exInfo, card, meter, ticks, this.detEl);
+    this.coach = new BowCoach(stage, this.tone, { compact: true });
 
-    stage.append(this.exTitle, this.exInfo, card, meter, ticks, this.detEl, this.strip);
-
-    // Right: fingerboard + controls
+    // Right: fingerboard + Bow Coach + controls
     const side = el('div', 'ls-side');
-    this.fb = new MiniFingerboard(side);
+    const fbBox = el('div', 'ls-fb-box');
+    this.fb = new MiniFingerboard(fbBox);
+    side.appendChild(fbBox);
 
     const ctl = el('div', 'ls-controls');
     this.btnStart = el('button', 'ls-btn primary big', 'Start');
@@ -512,58 +645,47 @@ export class LessonsView {
     if (this.settings.drone) this._startDrone();
   }
 
+  /** Draw the exercise on the staff and mark the current note. */
   _renderStrip(seqIdx) {
-    const cur = this.seq[seqIdx];
-    const rep = cur ? cur.rep : 0;
-    this.strip.innerHTML = '';
-    this._chips = [];
-    this.seq.forEach((item, i) => {
-      if (item.rep !== rep) return;
-      const c = el('span', 'ls-chip', item.note.rest ? '𝄽' : item.note.midis.map(m => noteLabel(m, item.note.flat).replace(/\d$/, '')).join('+'));
-      if (!item.note.rest && item.note.finger != null) {
-        const f = el('sub', null, item.note.finger === 0 ? '0' : String(item.note.finger));
-        c.appendChild(f);
-      }
-      if (item.result === 'clean') c.classList.add('good');
-      else if (item.result === 'late') c.classList.add('ok');
-      else if (item.result === 'miss') c.classList.add('bad');
-      if (i === seqIdx) c.classList.add('current');
-      c.dataset.idx = i;
-      this.strip.appendChild(c);
-      this._chips[i] = c;
-    });
-    this._chipRep = rep;
-    const curChip = this._chips[seqIdx];
-    if (curChip) curChip.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    const ex = this.exercise;
+    this.staff.showNames = this.settings.showNames && !ex.reading;
+    this.staff.render(this.notes, { meter: ex.meter || 4, pickup: ex.pickup || 0, check: ex.check });
+    this._chipRep = this.seq[seqIdx]?.rep ?? 0;
+    const item = this.seq[seqIdx];
+    if (item) this.staff.setCurrent(item.ni);
   }
 
-  /** Move the "current" highlight (re-rendering the strip when a new rep starts). */
+  /** Move the "current" highlight (clearing results when a new rep starts). */
   _setCurrentChip(i) {
     const item = this.seq[i];
     if (!item) return;
-    if (item.rep !== this._chipRep) { this._renderStrip(i); return; }
-    for (const c of this.strip.querySelectorAll('.current')) c.classList.remove('current');
-    const c = this._chips[i];
-    if (c) {
-      c.classList.add('current');
-      c.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    if (item.rep !== this._chipRep) {
+      this._chipRep = item.rep;
+      this.staff.clearResults();
+      this.staff.setShowNames(this.settings.showNames && !this.exercise.reading);
     }
+    this.staff.setCurrent(item.ni);
   }
 
-  /** Colour a chip by its result. */
+  /** Colour a note on the staff by its result. */
   _colorChip(i) {
     const item = this.seq[i];
-    const c = this._chips[i];
-    if (!item?.result || !c || item.rep !== this._chipRep) return;
-    c.classList.add(item.result === 'clean' ? 'good' : item.result === 'late' ? 'ok' : 'bad');
+    if (!item?.result || item.rep !== this._chipRep) return;
+    this.staff.setResult(item.ni, item.result);
+    if (this.exercise.reading) this.staff.revealName(item.ni);
   }
 
   _showTarget(note, seqIdx) {
     const item = this.seq[seqIdx];
     this.repEl.textContent = item ? `Rep ${item.rep + 1} of ${this.exercise.reps} · note ${item.ni + 1} of ${this.notes.length}` : '';
-    this.noteEl.textContent = note ? label(note) : '–';
-    this.descEl.textContent = note ? describe(note, this.exercise.check) : '';
-    this.fb.setTarget(note, this.exercise.check);
+    this._hintShown = false;
+    this._targetShownAt = performance.now();
+    const hide = this.exercise.reading && this._run && this._run.state === 'playing';
+    this.noteEl.textContent = note ? (hide ? '?' : label(note)) : '–';
+    this.noteEl.classList.toggle('reading', !!hide);
+    this.descEl.textContent = note ? (hide ? 'Read the highlighted note on the staff and play it' : describe(note, this.exercise.check)) : '';
+    this.fb.setTarget(hide ? null : note, this.exercise.check);
+    this.coach?.setTarget(this.exercise.check === 'tone' ? this.exercise.lane : this.exercise.check === 'steady' ? 'sweet' : null);
     const tol = this._tolerance();
     this.meterZone.style.left = `${50 - tol}%`;
     this.meterZone.style.width = `${tol * 2}%`;
@@ -763,10 +885,25 @@ export class LessonsView {
     this.fb.setDetected(freq, inTune);
   }
 
-  /** Called every animation frame with the detected pitch (Hz or null). */
-  update(freq) {
+  /**
+   * Called every animation frame with the detected pitch (Hz or null) and,
+   * when available, the raw time-domain samples for tone analysis.
+   */
+  update(freq, data = null, sampleRate = 48000) {
     const run = this._run;
     const now = performance.now();
+    const frameDt = Math.min(100, now - this._lastFrame);
+    this._lastFrame = now;
+    const tone = data && now >= this._demoUntil ? this.tone.analyze(data, sampleRate, freq) : null;
+    this._lastTone = tone;
+    if (!this.coachEl.classList.contains('hidden')) this.bigCoach?.update(tone);
+    if (!this.playerEl.classList.contains('hidden')) this.coach?.update(tone);
+    // Count practice time while sound is coming in (lessons or Bow Coach)
+    if (freq && (this.active || !this.coachEl.classList.contains('hidden'))) {
+      this._practiceMs += frameDt;
+      if (this._practiceMs > 5000) this._flushPractice();
+    }
+    if (this.playerEl.classList.contains('hidden')) return;
     if (now < this._demoUntil) {
       // Our own reference tone is playing: don't score it.
       this._showMeter(null, null, false);
@@ -805,6 +942,29 @@ export class LessonsView {
     }
     this._showMeter(freq, cents, inTune);
 
+    // Note reading: after a while, give a hint
+    if (ex.reading && !this._hintShown && now - this._targetShownAt > 6000) {
+      this._hintShown = true;
+      this.noteEl.textContent = label(note);
+      this.descEl.textContent = `Hint: ${describe(note, ex.check)}`;
+      this.fb.setTarget(note, ex.check);
+      run.missed = true;
+    }
+
+    // Bow Coach checks: the pitch is right, but is the tone right?
+    if (inTune && (ex.check === 'tone' || ex.check === 'steady')) {
+      const t = this._lastTone;
+      const cleanEnough = t && t.sounding && (t.quality === 'clean' || t.quality === 'rough');
+      const laneOk = ex.check === 'tone' ? t?.lane === ex.lane : t?.lane === 'sweet' || t?.lane == null;
+      if (!(cleanEnough && laneOk)) {
+        run.inTuneMs = Math.max(0, run.inTuneMs - dt);
+        this.holdFill.style.width = `${Math.min(100, (run.inTuneMs / holdMs) * 100)}%`;
+        this.msgEl.className = 'ls-msg warn';
+        this.msgEl.textContent = `In tune! ${ex.check === 'tone' && cleanEnough ? `Now move your bow ${({ sweet: 'to the sweet spot (lane 3)', tasto: 'towards the fingerboard (lane 4–5)', bridge: 'towards the bridge (lane 2)' })[ex.lane]}.` : toneAdvice(t).text}`;
+        return;
+      }
+    }
+
     if (!freq) {
       run.silentMs += dt;
       if (run.silentMs > 250) { run.inTuneMs = 0; run.window = []; }
@@ -839,6 +999,11 @@ export class LessonsView {
     this.holdFill.classList.toggle('good', frac > 0);
 
     if (run.inTuneMs >= holdMs) {
+      if (ex.check === 'steady' && (this._lastTone?.steadiness ?? 0) < 0.55) {
+        this.msgEl.className = 'ls-msg warn';
+        this.msgEl.textContent = 'Nice tone! Keep the bow speed even so the volume stays steady.';
+        return;
+      }
       if (vibrato) {
         const cs = run.window.map(w => w.cents);
         const mean = cs.reduce((a, b) => a + b, 0) / (cs.length || 1);
@@ -978,6 +1143,9 @@ export class LessonsView {
     const { improved } = recordRun(this.lesson.id, this.exIndex, acc, stars);
     const nowComplete = isLessonComplete(this.lesson);
     this._renderExTabs();
+    this._flushPractice();
+    const planDone = stars >= 1 && markPlanProgress(this.lesson.id, this.exIndex);
+    if (stars === 3 || (!wasComplete && nowComplete)) this._confetti();
 
     const cs = run.centsAll;
     const mean = cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : 0;
@@ -1007,6 +1175,9 @@ export class LessonsView {
       box.appendChild(el('p', 'ls-result-unlock', nxt ? `Lesson complete! Unlocked: ${nxt.lesson.title}` : 'You have completed the entire course. Bravo, maestro!'));
     }
 
+    if (planDone) box.appendChild(el('p', 'ls-result-unlock', '✓ Ticked off today’s practice plan'));
+    const ps = practiceStats();
+    box.appendChild(el('p', 'ls-result-line', `Today: ${Math.floor(ps.todayMin)} of ${ps.goalMin} minutes${ps.streak > 1 ? ` · 🔥 ${ps.streak}-day streak` : ''}`));
     const btns = el('div', 'ls-result-btns');
     const again = el('button', 'ls-btn', 'Practise again');
     again.addEventListener('click', () => { r.classList.add('hidden'); this._startRun(); });
@@ -1036,6 +1207,7 @@ export class LessonsView {
 
   /** Pause practice when leaving the tab. */
   pause() {
+    this._flushPractice();
     if (this.active) {
       this._stopRun();
       this._prepareExercise();

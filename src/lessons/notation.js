@@ -145,9 +145,12 @@ export function assignFingering(notes, opts = {}) {
         if (n.pos != null ? pos !== n.pos : (pos < minPos || pos > maxPos)) continue;
         const f = fingerFor(off - h);
         if (f == null) continue;
-        let cost = 0.04 * h;
+        let cost = 0.04 * h + (pos > 1 ? 0.6 : 0); // stay in 1st position unless it helps
         const d = off - h;
         if (d === 6) cost += 1.2;      // 4th-finger extension
+        // In first position the open string is the default; 4th finger is
+        // used only when asked for (e.g. "A4@D") or when it saves a crossing.
+        if (d === 5 && h <= 2 && s < 3) cost += 0.8;
         if (d === -1) cost += 0.25;    // low first finger
         if (h === 1) cost += 0.2;      // prefer standard first position
         if (h === 6 || h === 9 || h === 11) cost += 0.3; // half-positions

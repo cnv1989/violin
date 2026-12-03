@@ -102,10 +102,108 @@ export function getLessonSettings() {
     drone: false,
     click: true,
     volume: 0.5,
+    showNames: true,    // letter names under the staff
+    dailyGoal: 10,      // minutes
     ...load(SETTINGS_KEY, {}),
   };
 }
 
 export function saveLessonSettings(s) {
   save(SETTINGS_KEY, s);
+}
+
+// ───────────── Daily practice: minutes, streak and today's plan ─────────────
+
+const PRACTICE_KEY = 'vaw.lessons.practice.v1';
+let practice = load(PRACTICE_KEY, { days: {}, plans: {} });
+
+export function todayKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Add practice time (ms) to today. */
+export function recordPractice(ms) {
+  if (!(ms > 0)) return;
+  const k = todayKey();
+  practice.days[k] = (practice.days[k] || 0) + ms;
+  save(PRACTICE_KEY, practice);
+}
+
+export function practiceStats() {
+  const goalMin = getLessonSettings().dailyGoal || 10;
+  const todayMin = (practice.days[todayKey()] || 0) / 60000;
+  // Streak: consecutive days with ≥ 1 minute, counting back from today
+  // (or from yesterday if today hasn't started yet).
+  let streak = 0;
+  const d = new Date();
+  if ((practice.days[todayKey(d)] || 0) < 60000) d.setDate(d.getDate() - 1);
+  while ((practice.days[todayKey(d)] || 0) >= 60000) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return { todayMin, goalMin, streak };
+}
+
+/**
+ * Today's practice plan (fixed for the day):
+ *  1. warm-up: a bow-tone exercise (Bow Coach) on open strings
+ *  2. review: two earlier exercises with the fewest stars / longest ago
+ *  3. new: the next exercise of the current lesson
+ */
+export function todayPlan() {
+  const k = todayKey();
+  let plan = practice.plans[k];
+  if (!plan) {
+    const items = [];
+    const unlocked = ALL_LESSONS.filter(e => isLessonUnlocked(e.lesson.id));
+    const bow = unlocked.filter(e => e.lesson.exercises.some(x => x.check === 'tone' || x.check === 'steady'));
+    const warm = bow[bow.length - 1] || ALL_LESSONS[0];
+    const wi = Math.max(0, warm.lesson.exercises.findIndex(x => x.check === 'tone' || x.check === 'steady'));
+    items.push({ kind: 'warmup', lessonId: warm.lesson.id, ex: wi });
+
+    const next = nextLesson();
+    const done = ALL_LESSONS.filter(e => isLessonComplete(e.lesson) && e !== next && e !== warm);
+    const pool = [];
+    for (const e of done) {
+      e.lesson.exercises.forEach((_, i) => {
+        const r = getExercise(e.lesson.id, i);
+        pool.push({ lessonId: e.lesson.id, ex: i, score: r.stars * 10 + (Date.now() - r.last < 86400000 ? 15 : 0) - Math.min(10, (Date.now() - r.last) / 86400000) });
+      });
+    }
+    pool.sort((a, b) => a.score - b.score);
+    const seen = new Set();
+    for (const p of pool) {
+      if (seen.has(p.lessonId)) continue;
+      seen.add(p.lessonId);
+      items.push({ kind: 'review', lessonId: p.lessonId, ex: p.ex });
+      if (seen.size >= 2) break;
+    }
+    if (next) {
+      let ni = next.lesson.exercises.findIndex((_, i) => getExercise(next.lesson.id, i).stars < 1);
+      if (ni < 0) ni = 0;
+      items.push({ kind: 'new', lessonId: next.lesson.id, ex: ni });
+    }
+    const uniq = items.filter((it, i) => items.findIndex(o => o.lessonId === it.lessonId && o.ex === it.ex) === i);
+    plan = { items: uniq.map(it => ({ ...it, done: false })) };
+    practice.plans = { [k]: plan }; // keep only today's plan
+    save(PRACTICE_KEY, practice);
+  }
+  return plan.items;
+}
+
+/** Mark matching plan items done after a successful run. */
+export function markPlanProgress(lessonId, ex) {
+  const plan = practice.plans[todayKey()];
+  if (!plan) return false;
+  let changed = false;
+  for (const it of plan.items) {
+    if (!it.done && it.lessonId === lessonId && it.ex === ex) { it.done = true; changed = true; }
+  }
+  if (changed) save(PRACTICE_KEY, practice);
+  return changed;
+}
+
+export function resetTodayPlan() {
+  delete practice.plans[todayKey()];
+  save(PRACTICE_KEY, practice);
 }

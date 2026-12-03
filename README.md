@@ -3,30 +3,44 @@
 A browser and Android app for violin and other bowed strings. It has three tabs:
 
 - **Workstation**: tuner, tuning presets, scale display, scale trainer, metronome, fingerboard and a multi-device mixer.
-- **Lessons**: a step-by-step violin course from your first open string to master level. The app listens to you play and gives each exercise up to three stars.
+- **Lessons**: a step-by-step violin course for kids and beginners, from the first open string to master level. It shows sheet music, listens to your pitch and your bow tone (Bow Coach), and gives each exercise up to three stars.
 - **Song Play**: a Rocksmith-style play-along game. Notes fly toward you on a 3D highway: colours are strings, numbers are fingers. The app listens through the microphone and scores pitch and timing.
 
 ## Lessons
 
-66 lessons with 170+ exercises, in five levels. Each lesson unlocks when you finish the one before it, or you can tick **Unlock all lessons**.
+A step-by-step violin course for kids and beginners, all the way to master level: 75 lessons with about 200 exercises in five levels. Each lesson unlocks when you finish the one before it, or you can tick **Unlock all lessons**.
 
 | Level | Intonation target | What you learn |
 | --- | --- | --- |
-| **1 Beginner** | ±40¢ | Each open string, string crossings, long tones, fingers 1–4, D and A major, first tunes (Hot Cross Buns, Mary Had a Little Lamb, Twinkle, Ode to Joy) |
-| **2 Elementary** | ±30¢ | Two-octave G major, low 1 and low 2 finger patterns, C/F/B♭ major, minor scales, eighth and dotted rhythms, arpeggios, crossing patterns, Bach's Minuet in G, Amazing Grace, speed builder |
-| **3 Intermediate** | ±25¢ | 2nd and 3rd position, shifting, two-octave scales and arpeggios, vibrato, chromatic scale, double stops, sixteenths and triplets, harmonic and melodic minor, Canon, Greensleeves |
-| **4 Advanced** | ±18¢ | 4th and 5th position, shifting ladders, three-octave scales and arpeggios, broken thirds, natural harmonics, thirds and sixths, détaché and bariolage études, vibrato on every note |
-| **5 Master** | ±12¢ | 7th position and above, three-octave scales in several keys, ±8¢ precision intervals, broken octaves, dominant and diminished arpeggios, velocity étude at ♩=132, final recital |
+| **1 Beginner** | ±40¢ | Hello Violin (string names: "Good Dogs Always Eat"), each open string, the Bow Highway (sweet spot), string crossings, reading open strings and A-string notes, fingers 1–4, D and A major, first tunes (Hot Cross Buns, Mary Had a Little Lamb, Twinkle, Ode to Joy) |
+| **2 Elementary** | ±30¢ | Two-octave G major, low 1 and low 2 finger patterns, bow lanes for soft and strong sound, reading D- and G-string notes, C/F/B♭ major, minor scales, eighth and dotted rhythms, arpeggios, Minuet in G, Amazing Grace, speed builder |
+| **3 Intermediate** | ±25¢ | 2nd and 3rd position, shifting, contact point and dynamics, reading ledger lines, vibrato, chromatic scale, double stops, sixteenths and triplets, harmonic and melodic minor, Canon, Greensleeves |
+| **4 Advanced** | ±18¢ | 4th and 5th position, three-octave scales and arpeggios, broken thirds, harmonics, sul tasto and sul ponticello tone colours, thirds and sixths, détaché and bariolage études |
+| **5 Master** | ±12¢ | 7th position and above, three-octave scales in several keys, ±8¢ precision drills, octaves, a fast étude at ♩=132, and a final recital |
+
+Levels 1–2 are fingered entirely in first position.
 
 How practice works:
 
-- Every exercise shows the note, the string, the finger and the position. A fingerboard diagram marks where to put the finger and where your pitch actually lands.
-- **Wait mode** waits until you hold each note in tune. **Tempo mode** gives a one-bar count-in, then moves on with the metronome. You can switch any exercise to wait mode with **Wait for me**.
-- Each exercise is repeated several times. Stars depend on clean notes: 60% earns ★, 80% earns ★★, 95% earns ★★★. Results also tell you whether you tend to play sharp or flat.
-- Vibrato exercises check that the pitch actually wobbles around the note. Double-stop exercises accept either note, because the pitch detector follows one voice.
-- **Listen** plays the exercise, **Play note** plays the current note, and an optional drone sounds the key note. Tempo can be set from 50% to 150%.
+- **Sheet music.** Every exercise is shown on a treble staff, with the letter name and string under each note and the finger number above it. Accidentals, ledger lines, 8va for very high notes, time signatures and pickups are all drawn. The current note is highlighted, and played notes turn green, yellow or red.
+- **Note reading.** Reading lessons hide the letter names and finger numbers. The child reads the note from the staff and plays it. After 6 seconds a hint appears.
+- **Feedback on each note.** A fingerboard diagram shows where to put the finger and where your pitch actually lands. A tuning meter shows sharp or flat, with advice such as "move the finger back towards the scroll".
+- **Wait mode** waits until you hold each note in tune. **Tempo mode** gives a one-bar count-in, then moves on with the metronome.
+- **Stars.** 60% clean notes earns ★, 80% earns ★★, 95% earns ★★★, with confetti for three stars and for finishing a lesson.
+- **Today's practice.** Each day the app suggests a bow warm-up, two review exercises (the ones with the fewest stars or practised longest ago) and the next new exercise. It also shows minutes practised against a daily goal (10 minutes) and your streak of practice days.
+- **Extras.** **Listen** plays the exercise, **Play note** plays the current note, and an optional drone sounds the key note. Tempo can be set from 50% to 150%.
 
-Lessons are written in a compact note notation (`src/lessons/curriculum.js`). Scales and arpeggios are generated (`src/lessons/generators.js`). Fingerings are worked out by a small dynamic-programming solver that can be pinned to a string or position (`src/lessons/notation.js`). Progress is saved in the browser.
+### Bow Coach
+
+The microphone can't see the bow, but where the bow touches the string and how much weight it uses change the sound in predictable ways. The Bow Coach (`src/audio/tone-analyzer.js`) measures the harmonics of each note you play and works out:
+
+- **Contact point, from brightness.** Strong upper harmonics mean the bow is near the bridge (bright, glassy). Weak upper harmonics mean it's over the fingerboard (soft, flutey). The result is shown as the bow's lane on a five-lane "bow highway" between the bridge and the fingerboard.
+- **Clean tone, from harmonicity.** Noise between the harmonics means *scratchy* (too much weight or too slow a bow) or *airy* (too little weight).
+- **Even bow, from steadiness.** Steady loudness over about a second means an even bow speed.
+
+It's an estimate from the sound, not a measurement of the bow. **Calibrate** once on your own violin: play your best tone, then near the fingerboard, then near the bridge. Bow lessons (Bow Highway, Bow Lanes, Contact Point, Tone Colours) only count a note when the pitch is in tune *and* the tone comes from the right lane. The **🎻 Bow Coach** button opens it for free practice.
+
+Lessons are written in a compact note notation (`src/lessons/curriculum.js`). Scales and arpeggios are generated (`src/lessons/generators.js`). Fingerings are worked out by a small dynamic-programming solver that can be pinned to a string or position (`src/lessons/notation.js`). The staff is drawn in `src/ui/staff.js`. Progress is saved in the browser.
 
 ## Song Play
 

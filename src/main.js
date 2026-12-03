@@ -401,7 +401,7 @@ function startRenderLoop() {
     const onWorkstation = activeTab === 'workstation';
     const songActive = activeTab === 'songplay' && songPlayer.active;
     const lessonsOpen = activeTab === 'lessons' && lessonsView.listening;
-    const lessonActive = lessonsOpen && lessonsView.active;
+    const lessonActive = lessonsOpen && (lessonsView.active || lessonsView.coaching);
 
     if (onWorkstation) {
       // Draw all input meters
@@ -434,7 +434,7 @@ function startRenderLoop() {
         if (scaleTrainer.active) scaleTrainer.update(freq);
       }
       if (songActive) songPlayer.update(freq);
-      if (lessonsOpen) lessonsView.update(freq);
+      if (lessonsOpen) lessonsView.update(freq, data, sampleRate);
     }
 
     // Latency display (every frame — outputLatency updates dynamically)

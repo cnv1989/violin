@@ -10,7 +10,12 @@ import { scale, arpeggio, brokenThirds, brokenOctaves, chromatic, times, eachTim
  *   mode: 'hold'  – the app waits for you to play each note in tune
  *         'tempo' – notes move on with the metronome; play in time,
  *   beats (default note length), holdSec (hold-mode sustain),
- *   check: 'vibrato' | 'double' | 'harmonic',
+ *   check: 'vibrato' | 'double' | 'harmonic'
+ *          | 'tone'   – Bow Coach: the sound must come from `lane`
+ *                       ('sweet' | 'tasto' | 'bridge') and be clean
+ *          | 'steady' – Bow Coach: clean tone with an even bow,
+ *   reading: true  – note-reading practice: names are hidden until played,
+ *   meter / pickup – time signature (beats per bar) and pickup beats for the staff,
  *   minPos / maxPos (restrict hand positions), tol (cents override), tip
  * }
  */
@@ -26,6 +31,21 @@ const beginner = {
   tolerance: 40,
   lessons: [
     {
+      id: 'b-hello',
+      title: 'Hello, Violin!',
+      summary: 'Meet your violin and bow, learn the names of the four strings, and make your very first sounds.',
+      tips: [
+        'Stand or sit tall. The violin rests on your left shoulder, held by your jaw, not squeezed.',
+        'String names from low to high: G – D – A – E. Remember them with "Good Dogs Always Eat".',
+        'Make a soft "bunny" bow hold: thumb bent under the stick, fingers draped over the top.',
+        'It\'s fine to pluck (pizzicato) first. Use your right index finger over the fingerboard.',
+      ],
+      exercises: [
+        ex('Say hello to each string', 'G3:2 D4:2 A4:2 E5:2', { reps: 3, holdSec: 0.6, tol: 50 }),
+        ex('Find the A string', 'A4:2', { reps: 6, holdSec: 0.8, tol: 50 }),
+      ],
+    },
+    {
       id: 'b-a-string',
       title: 'The A String',
       summary: 'Your first sound. Bow the open A string with long, even strokes.',
@@ -37,6 +57,21 @@ const beginner = {
       exercises: [
         ex('Long open A', 'A4:4', { reps: 8, holdSec: 2 }),
         ex('A-string rhythm', 'A4 A4 A4 A4 A4:2 A4:2 A4:4', { mode: 'tempo', reps: 4, bpm: 60 }),
+      ],
+    },
+    {
+      id: 'b-bow-highway',
+      title: 'The Bow Highway',
+      summary: 'Between the bridge and the fingerboard is a five-lane highway. Drive your bow in the middle lane: the sweet spot.',
+      tips: [
+        'Lane 1 is right next to the bridge, lane 5 is over the fingerboard. Lane 3 is the sweet spot.',
+        'Keep the bow parallel to the bridge, like a train on its tracks.',
+        'The Bow Coach listens to your sound and shows where your bow seems to be. Calibrate it once first!',
+      ],
+      exercises: [
+        ex('Sweet spot on A', 'A4:4', { reps: 6, holdSec: 2, check: 'tone', lane: 'sweet' }),
+        ex('Sweet spot on D', 'D4:4', { reps: 6, holdSec: 2, check: 'tone', lane: 'sweet' }),
+        ex('Smooth and even', 'A4:4 D4:4', { reps: 4, holdSec: 2.5, check: 'steady' }),
       ],
     },
     {
@@ -87,6 +122,21 @@ const beginner = {
         ex('Open string ladder', 'G3 D4 A4 E5 E5 A4 D4 G3', { reps: 6, beats: 2 }),
         ex('Pairs in time', 'G3 G3 D4 D4 A4 A4 E5 E5 | E5 E5 A4 A4 D4 D4 G3 G3', { mode: 'tempo', reps: 4, bpm: 66 }),
         ex('Skipping strings', 'G3 A4 D4 E5 | E5 D4 A4 G3', { reps: 4, beats: 2 }),
+      ],
+    },
+    {
+      id: 'b-reading-open',
+      title: 'Reading Music: Open Strings',
+      summary: 'Find each open string on the staff. The letter names are hidden. Read the note, then play it!',
+      tips: [
+        'Open E sits in the top space of the staff. Open A is in the second space from the bottom.',
+        'Open D hangs just below the staff. Open G is way down, under two little ledger lines.',
+        'Stuck? After a few seconds the app shows you a hint.',
+      ],
+      exercises: [
+        ex('A or E?', 'A4:2 E5:2 E5:2 A4:2 E5:2 A4:2 A4:2 E5:2', { reps: 2, reading: true, holdSec: 0.6 }),
+        ex('D or A?', 'D4:2 A4:2 A4:2 D4:2 D4:2 A4:2 D4:2 A4:2', { reps: 2, reading: true, holdSec: 0.6 }),
+        ex('All four strings', 'G3:2 E5:2 D4:2 A4:2 E5:2 G3:2 A4:2 D4:2', { reps: 2, reading: true, holdSec: 0.6 }),
       ],
     },
     {
@@ -141,6 +191,19 @@ const beginner = {
       exercises: [
         ex('Slowly, note by note', 'C#5 B4 A4:2 | C#5 B4 A4:2 | A4:0.5 A4:0.5 A4:0.5 A4:0.5 B4:0.5 B4:0.5 B4:0.5 B4:0.5 | C#5 B4 A4:2', { reps: 3 }),
         ex('In time', 'C#5 B4 A4:2 | C#5 B4 A4:2 | A4:0.5 A4:0.5 A4:0.5 A4:0.5 B4:0.5 B4:0.5 B4:0.5 B4:0.5 | C#5 B4 A4:2', { mode: 'tempo', reps: 3, bpm: 72 }),
+      ],
+    },
+    {
+      id: 'b-reading-a',
+      title: 'Reading Music: A-String Notes',
+      summary: 'A, B and C♯ on the staff. Each finger moves the note up one line or space.',
+      tips: [
+        'A is in a space, B is on the middle line, C♯ is in the next space up (with a sharp sign ♯).',
+        'Notes going up the staff = fingers going down onto the string.',
+      ],
+      exercises: [
+        ex('A, B, C♯', 'A4:2 B4:2 C#5:2 B4:2 A4:2 C#5:2 B4:2 A4:2', { reps: 2, reading: true, holdSec: 0.6 }),
+        ex('Add open E', 'E5:2 C#5:2 A4:2 B4:2 E5:2 B4:2 C#5:2 A4:2', { reps: 2, reading: true, holdSec: 0.6 }),
       ],
     },
     {
@@ -284,6 +347,34 @@ const elementary = {
       ],
     },
     {
+      id: 'e-bow-lanes',
+      title: 'Bow Lanes: Soft and Strong',
+      summary: 'Change lanes on purpose. Near the fingerboard sounds soft and gentle, nearer the bridge sounds strong and bright.',
+      tips: [
+        'For a soft sound, move to lane 4 or 5 and use a lighter, faster bow.',
+        'For a strong sound, move to lane 2 and use more arm weight with a slower bow.',
+        'Too close to the bridge with too little weight makes a glassy whistle. Find the balance!',
+      ],
+      exercises: [
+        ex('Soft lane (near the fingerboard)', 'A4:4', { reps: 4, holdSec: 2, check: 'tone', lane: 'tasto' }),
+        ex('Strong lane (near the bridge)', 'D4:4', { reps: 4, holdSec: 2, check: 'tone', lane: 'bridge' }),
+        ex('Back to the sweet spot', 'G3:4 D4:4 A4:4 E5:4', { reps: 2, holdSec: 2, check: 'tone', lane: 'sweet' }),
+      ],
+    },
+    {
+      id: 'e-reading-dg',
+      title: 'Reading Music: D and G Strings',
+      summary: 'Notes below the staff and on the bottom lines: the D and G string notes.',
+      tips: [
+        'E (D string, 1st finger) is on the bottom line. F♯ is in the first space, G on the second line.',
+        'On the G string, A and B are below the staff. C sits on its own ledger line ("middle C").',
+      ],
+      exercises: [
+        ex('D-string notes', 'D4:2 E4@D:2 F#4:2 G4:2 F#4:2 D4:2 G4:2 E4@D:2', { reps: 2, reading: true, holdSec: 0.6 }),
+        ex('G-string notes', 'G3:2 A3:2 B3:2 C4:2 B3:2 G3:2 C4:2 A3:2', { reps: 2, reading: true, holdSec: 0.6 }),
+      ],
+    },
+    {
       id: 'e-eighths',
       title: 'Rhythm: Eighth Notes',
       summary: 'Two notes per beat. Use shorter bow strokes in the middle of the bow.',
@@ -356,8 +447,8 @@ const elementary = {
       summary: 'From the Notebook for Anna Magdalena Bach. Your first classical piece.',
       tips: ['A minuet is a dance in 3: lean into beat one of every bar.'],
       exercises: [
-        ex('Slowly', 'D5 G4:0.5 A4:0.5 B4:0.5 C5:0.5 | D5 G4 G4 | E5 C5:0.5 D5:0.5 E5:0.5 F#5:0.5 | G5 G4 G4 | C5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 | B4 C5:0.5 B4:0.5 A4:0.5 G4:0.5 | F#4 G4:0.5 A4:0.5 B4:0.5 G4:0.5 | A4:3', { reps: 2 }),
-        ex('In time', 'D5 G4:0.5 A4:0.5 B4:0.5 C5:0.5 | D5 G4 G4 | E5 C5:0.5 D5:0.5 E5:0.5 F#5:0.5 | G5 G4 G4 | C5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 | B4 C5:0.5 B4:0.5 A4:0.5 G4:0.5 | F#4 G4:0.5 A4:0.5 B4:0.5 G4:0.5 | A4:3', { mode: 'tempo', reps: 3, bpm: 96 }),
+        ex('Slowly', 'D5 G4:0.5 A4:0.5 B4:0.5 C5:0.5 | D5 G4 G4 | E5 C5:0.5 D5:0.5 E5:0.5 F#5:0.5 | G5 G4 G4 | C5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 | B4 C5:0.5 B4:0.5 A4:0.5 G4:0.5 | F#4 G4:0.5 A4:0.5 B4:0.5 G4:0.5 | A4:3', { reps: 2, meter: 3 }),
+        ex('In time', 'D5 G4:0.5 A4:0.5 B4:0.5 C5:0.5 | D5 G4 G4 | E5 C5:0.5 D5:0.5 E5:0.5 F#5:0.5 | G5 G4 G4 | C5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 | B4 C5:0.5 B4:0.5 A4:0.5 G4:0.5 | F#4 G4:0.5 A4:0.5 B4:0.5 G4:0.5 | A4:3', { mode: 'tempo', reps: 3, bpm: 96, meter: 3 }),
       ],
     },
     {
@@ -366,7 +457,7 @@ const elementary = {
       summary: 'A slow hymn in 3/4 that sings on the D and G strings.',
       tips: ['Connect the notes with a smooth bow change. Imagine singing it.'],
       exercises: [
-        ex('In time', 'D4 | G4:2 B4:0.5 G4:0.5 | B4:2 A4 | G4:2 E4@D | D4:2 D4 | G4:2 B4:0.5 G4:0.5 | B4:2 A4 | D5:3 | D5:2 B4 | D5:1.5 B4:0.5 D5:0.5 B4:0.5 | G4:2 D4 | E4@D:1.5 G4:0.5 G4:0.5 E4@D:0.5 | D4:2 D4 | G4:2 B4:0.5 G4:0.5 | B4:2 A4 | G4:3', { mode: 'tempo', reps: 2, bpm: 80 }),
+        ex('In time', 'D4 | G4:2 B4:0.5 G4:0.5 | B4:2 A4 | G4:2 E4@D | D4:2 D4 | G4:2 B4:0.5 G4:0.5 | B4:2 A4 | D5:3 | D5:2 B4 | D5:1.5 B4:0.5 D5:0.5 B4:0.5 | G4:2 D4 | E4@D:1.5 G4:0.5 G4:0.5 E4@D:0.5 | D4:2 D4 | G4:2 B4:0.5 G4:0.5 | B4:2 A4 | G4:3', { mode: 'tempo', reps: 2, bpm: 80, meter: 3, pickup: 1 }),
       ],
     },
     {
@@ -459,6 +550,30 @@ const intermediate = {
       ],
     },
     {
+      id: 'i-contact-point',
+      title: 'Contact Point & Dynamics',
+      summary: 'Great players change contact point, weight and speed together. Play soft near the fingerboard and loud near the bridge, always with a clean tone.',
+      tips: [
+        'Higher notes (shorter strings) need the bow closer to the bridge.',
+        'Crescendo = slowly move towards the bridge while adding weight. Diminuendo = the reverse.',
+      ],
+      exercises: [
+        ex('Piano on fingered notes', 'B4:4 C#5:4 D5:4', { reps: 2, holdSec: 2, check: 'tone', lane: 'tasto' }),
+        ex('Forte on fingered notes', 'E4@D:4 F#4:4 G4:4', { reps: 2, holdSec: 2, check: 'tone', lane: 'bridge' }),
+        ex('Even long tones in 3rd position', 'D5@A^3:4 E5@A^3:4 F#5@A^3:4', { reps: 2, holdSec: 3, check: 'steady' }),
+      ],
+    },
+    {
+      id: 'i-reading-high',
+      title: 'Reading High Notes',
+      summary: 'Ledger lines above the staff: the notes of the E string in 3rd position and higher.',
+      tips: ['Count ledger lines from the staff: A (1st ledger line above), B above it, C on the 2nd line, D above it.'],
+      exercises: [
+        ex('E-string high notes', 'G5:2 A5:2 B5:2 C#6:2 D6:2 B5:2 A5:2 G5:2', { reps: 2, reading: true, holdSec: 0.6 }),
+        ex('Mixed jumps', 'A5:2 D6:2 B5:2 E6:2 C#6:2 A5:2 E6:2 D6:2', { reps: 2, reading: true, holdSec: 0.6 }),
+      ],
+    },
+    {
       id: 'i-chromatic',
       title: 'Chromatic Scale',
       summary: 'Every half step from G to A on the E string. Trains fine finger placement.',
@@ -542,7 +657,7 @@ const intermediate = {
       summary: 'A haunting English tune in A minor. Shape each phrase like a sentence.',
       tips: ['Use a little more bow on the high E and slightly less on the following notes.'],
       exercises: [
-        ex('In time', 'A4 | C5:2 D5 | E5:1.5 F5:0.5 E5 | D5:2 B4 | G4:1.5 A4:0.5 B4 | C5:2 A4 | A4:1.5 G#4:0.5 A4 | B4:2 G#4 | E4@D:2 A4 | C5:2 D5 | E5:1.5 F5:0.5 E5 | D5:2 B4 | G4:1.5 A4:0.5 B4 | C5:1.5 B4:0.5 A4 | G#4:1.5 F#4:0.5 G#4 | A4:3', { mode: 'tempo', reps: 2, bpm: 96 }),
+        ex('In time', 'A4 | C5:2 D5 | E5:1.5 F5:0.5 E5 | D5:2 B4 | G4:1.5 A4:0.5 B4 | C5:2 A4 | A4:1.5 G#4:0.5 A4 | B4:2 G#4 | E4@D:2 A4 | C5:2 D5 | E5:1.5 F5:0.5 E5 | D5:2 B4 | G4:1.5 A4:0.5 B4 | C5:1.5 B4:0.5 A4 | G#4:1.5 F#4:0.5 G#4 | A4:3', { mode: 'tempo', reps: 2, bpm: 96, meter: 3, pickup: 1 }),
       ],
     },
     {
@@ -640,6 +755,21 @@ const advanced = {
       exercises: [
         ex('D major thirds', 'D4+F#4:2 E4+G4:2 F#4+A4:2 G4+B4:2 A4+C#5:2 B4+D5:2', { reps: 3, check: 'double', holdSec: 1.5 }),
         ex('G major sixths', 'B3+G4:2 C4+A4:2 D4+B4:2 E4+C5:2 F#4+D5:2 G4+E5:2', { reps: 3, check: 'double', holdSec: 1.5 }),
+      ],
+    },
+    {
+      id: 'a-tone-colours',
+      title: 'Tone Colours: Sul Tasto & Sul Ponticello',
+      summary: 'Composers sometimes ask for special colours: sul tasto (over the fingerboard, misty) and sul ponticello (at the bridge, glassy). Control them on purpose.',
+      tips: [
+        'Sul tasto: light, fast bow over the fingerboard.',
+        'Sul ponticello: bow very close to the bridge with light weight, bringing out the high harmonics.',
+        'Then return to a rich, clean ordinario (normal) sound.',
+      ],
+      exercises: [
+        ex('Sul tasto', 'G4:4 D5:4 A5:4', { reps: 2, holdSec: 2, check: 'tone', lane: 'tasto' }),
+        ex('Sul ponticello', 'G4:4 D5:4 A5:4', { reps: 2, holdSec: 2, check: 'tone', lane: 'bridge' }),
+        ex('Ordinario, even bow', 'G4:4 D5:4 A5:4', { reps: 2, holdSec: 3, check: 'steady' }),
       ],
     },
     {
@@ -798,7 +928,7 @@ const master = {
       summary: 'A simple melody played entirely in high positions on the E string. Pure, sweet tone.',
       tips: ['Stay on the E string. Shift slowly, with an expressive slide where the phrase allows.'],
       exercises: [
-        ex('On the E string', 'B5@E:0.5 B5@E:0.5 D6@E:2 | B5@E:0.5 B5@E:0.5 D6@E:2 | B5@E:0.5 D6@E:0.5 G6@E F#6@E:1.5 E6@E:0.5 E6@E D6@E | A5@E:0.5 B5@E:0.5 C6@E A5@E A5@E:0.5 B5@E:0.5 C6@E:2 | A5@E:0.5 C6@E:0.5 F#6@E:0.5 E6@E:0.5 D6@E F#6@E G6@E:3', { mode: 'tempo', reps: 2, bpm: 72 }),
+        ex('On the E string', 'B5@E:0.5 B5@E:0.5 D6@E:2 | B5@E:0.5 B5@E:0.5 D6@E:2 | B5@E:0.5 D6@E:0.5 G6@E F#6@E:1.5 E6@E:0.5 E6@E D6@E | A5@E:0.5 B5@E:0.5 C6@E A5@E A5@E:0.5 B5@E:0.5 C6@E:2 | A5@E:0.5 C6@E:0.5 F#6@E:0.5 E6@E:0.5 D6@E F#6@E G6@E:2', { mode: 'tempo', reps: 2, bpm: 72, meter: 3 }),
       ],
     },
     {
@@ -826,6 +956,11 @@ const master = {
 };
 
 export const LEVELS = [beginner, elementary, intermediate, advanced, master];
+
+// Levels 1–2 are played entirely in first position.
+for (const level of [beginner, elementary]) {
+  for (const lesson of level.lessons) for (const e of lesson.exercises) e.maxPos ??= 1;
+}
 
 /** Flat list of every lesson with its level, in order. */
 export const ALL_LESSONS = LEVELS.flatMap(level => level.lessons.map(lesson => ({ level, lesson })));
