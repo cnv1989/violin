@@ -26,8 +26,8 @@ export const MUSICIANS = [
 ];
 
 /** A musician with its instrument; `hidden` shows a mystery friend who has not joined yet. */
-export function musicianSvg(m, { size = 64, hidden = false, mood = 'idle' } = {}) {
-  const c = createCritter(m.kind, { size, instrument: m.instrument, mystery: hidden, animated: !hidden, mood });
+export function musicianSvg(m, { size = 64, hidden = false, mood = 'idle', crop = 'full' } = {}) {
+  const c = createCritter(m.kind, { size, crop, instrument: m.instrument, mystery: hidden, animated: !hidden, mood });
   c.classList.add('orc-mus');
   if (hidden) c.classList.add('mystery');
   return c;
@@ -165,7 +165,7 @@ export function orchestraStage({ onPlay }) {
   MUSICIANS.forEach((m, i) => {
     const joined = i < p.joined;
     const slot = el('div', `orc-slot${joined ? ' joined' : ''}${i === p.joined ? ' next' : ''}`);
-    const pic = musicianSvg(m, { size: 72, hidden: !joined });
+    const pic = musicianSvg(m, { size: 84, hidden: !joined });
     if (joined) players.push(pic);
     slot.appendChild(pic);
     slot.appendChild(el('div', 'orc-name', joined ? m.name.split(' ')[0] : i === p.joined ? 'Next friend' : '???'));

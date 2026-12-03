@@ -7,7 +7,7 @@
   border-radius: 16px;
   box-shadow: 0 5px 0 #2B2140;
   padding: 10px 12px 8px;
-  overflow: hidden;
+  /* the animal jumps above its box on a golden note, so nothing is clipped here */
 }
 .fx-top { display: grid; grid-template-columns: 122px 1fr auto; align-items: end; gap: 8px; min-height: 132px; }
 .fx-critter { position: relative; text-align: center; }
@@ -18,8 +18,8 @@
 
 .fx-bubble {
   position: absolute;
-  left: 70px;
-  top: -2px;
+  left: 104px;
+  top: -4px;
   z-index: 2;
   background: #fff;
   border: 2px solid #2B2140;
@@ -190,7 +190,7 @@
   .fx-critter .crit { width: 88px; height: 88px; }
   .ls-result-pal { width: 84px; height: 84px; }
   .fx-balloon, .fx-balloon-svg { height: 100px; }
-  .fx-bubble { left: 52px; font-size: 13px; }
+  .fx-bubble { left: 80px; font-size: 13px; }
   .fx-pop { font-size: 24px; }
   .fx-pop.golden { font-size: 30px; }
   .tr-shelf-gems { margin-left: 0; }
@@ -283,7 +283,7 @@
 .ls-btn.orc-play { background: #ffc23d; color: #2B2140; border: 2px solid #2B2140; box-shadow: 0 3px 0 #2B2140; font-weight: 800; }
 .orc-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 10px; }
 .orc-slot { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
-.orc-slot svg { width: 100%; height: auto; max-width: 80px; }
+.orc-slot svg { width: 100%; height: auto; max-width: 92px; }
 .orc-slot.next svg { filter: drop-shadow(0 0 6px #ffe58a); }
 .orc-name { font-size: 12px; font-weight: 800; }
 .orc-inst { font-size: 10px; opacity: 0.85; line-height: 1.1; }

@@ -226,7 +226,7 @@ export class PlayFx {
     if (key !== this._bandKey) {
       this._bandKey = key;
       this.bandPic.innerHTML = '';
-      if (p.next) this.bandPic.appendChild(musicianSvg(p.next, { size: 46, hidden: true }));
+      if (p.next) this.bandPic.appendChild(musicianSvg(p.next, { size: 46, hidden: true, crop: 'face' }));
       else this.bandPic.textContent = '🎺';
     }
     if (p.next) {
