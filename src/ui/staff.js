@@ -140,6 +140,7 @@ export class StaffView {
     let barIdx = 0;
     let accMemory = new Map();
     let cumBeats = startBeat;
+    let bowIdx = 0;
     notes.forEach((n, i) => {
       const g = svg('g', { class: 'ls-st-note' }, root);
       const cx = xs[i];
@@ -192,6 +193,14 @@ export class StaffView {
           svg('text', { x: cx, y: Math.max(32, (stemUp ? yh - 38 : yh) - 10), class: 'ls-st-8va' }, g, '8va');
         }
 
+        // Bow marks: ⊓ down-bow, V up-bow (alternating)
+        if (this.opts.bowMarks) {
+          const yHigh = yStep(heads[heads.length - 1].step);
+          const y = Math.max(30, Math.min(yTopLine - 8, yHigh - 12));
+          const down = (bowIdx++ % 2) === 0;
+          if (down) svg('path', { d: `M${cx - 6},${y} L${cx - 6},${y - 9} L${cx + 6},${y - 9} L${cx + 6},${y}`, class: 'ls-st-bowmark' }, g);
+          else svg('path', { d: `M${cx - 5},${y - 10} L${cx},${y} L${cx + 5},${y - 10}`, class: 'ls-st-bowmark' }, g);
+        }
         // Finger number (above) and letter name (below), coloured by string
         const color = STRING_COLORS[n.string] ?? 'currentColor';
         if (n.finger != null) {

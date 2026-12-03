@@ -7,6 +7,7 @@ import {
 } from '../lessons/lesson-store.js';
 import { StaffView } from './staff.js';
 import { BowCoach } from './bow-coach.js';
+import { BowZones, judgeStroke, strokeAdvice, ZONE_NAMES } from './bow-zones.js';
 import { ToneAnalyzer, toneAdvice } from '../audio/tone-analyzer.js';
 import { SongSynth } from '../audio/song-synth.js';
 import { midiToFrequency, getNoteInfo } from '../audio/note-utils.js';
@@ -482,7 +483,9 @@ export class LessonsView {
     meter.append(this.meterZone, el('div', 'ls-meter-center'), this.meterNeedle);
     this.detEl = el('div', 'ls-detected', 'Listening…');
 
-    stage.append(this.exTitle, this.exInfo, card, meter, ticks, this.detEl);
+    stage.append(this.exTitle, this.exInfo, card);
+    this.zones = new BowZones(stage);
+    stage.append(meter, ticks, this.detEl);
     this.coach = new BowCoach(stage, this.tone, { compact: true });
 
     // Right: fingerboard + Bow Coach + controls
@@ -592,6 +595,7 @@ export class LessonsView {
   }
 
   _mode() {
+    if (this.exercise.check === 'bowzones') return 'tempo'; // the counting *is* the exercise
     return this.exercise.mode === 'tempo' && !this.settings.waitMode ? 'tempo' : 'hold';
   }
 
@@ -619,10 +623,18 @@ export class LessonsView {
     ];
     if (ex.check === 'vibrato') parts.push('vibrato required');
     if (ex.check === 'double') parts.push('double stops');
+    if (ex.check === 'bowzones') parts.push('4 counts down-bow, 4 counts up-bow');
     if (rec.plays) parts.push(`best ${Math.round(rec.best * 100)}%`);
     this.exInfo.textContent = parts.join(' · ');
     this._updateTempoLabel();
     this.btnSkip.classList.toggle('hidden', mode === 'tempo');
+    const bz = ex.check === 'bowzones';
+    this.zones.show(bz);
+    this.waitCb.disabled = bz; // whole-bow exercises are always counted
+    this.waitCb.parentElement.classList.toggle('disabled', bz);
+    this.zones.setProgress(null);
+    this.zones.setZoneResults(null);
+    if (bz) this.zones.setMessage('Use the whole bow: one zone per count, the same amount of bow on every beat.');
 
     // Build the run sequence (notes × reps)
     this.seq = [];
@@ -649,7 +661,7 @@ export class LessonsView {
   _renderStrip(seqIdx) {
     const ex = this.exercise;
     this.staff.showNames = this.settings.showNames && !ex.reading;
-    this.staff.render(this.notes, { meter: ex.meter || 4, pickup: ex.pickup || 0, check: ex.check });
+    this.staff.render(this.notes, { meter: ex.meter || 4, pickup: ex.pickup || 0, check: ex.check, bowMarks: ex.check === 'bowzones' });
     this._chipRep = this.seq[seqIdx]?.rep ?? 0;
     const item = this.seq[seqIdx];
     if (item) this.staff.setCurrent(item.ni);
@@ -816,7 +828,12 @@ export class LessonsView {
         item.heard = 0;
         item.frames = 0;
         item.cents = [];
+        item.zoneDb = [[], [], [], []];
       }
+      // Whole-bow exercises alternate down-bow / up-bow on every note
+      let k = 0;
+      for (const item of this.seq) if (!item.note.rest) item.bowDir = (k++ % 2 === 0) ? 'down' : 'up';
+      run.zoneStats = [[], [], [], []];
       run.totalBeats = beat;
       run.clickBeat = -run.countIn;
     } else {
@@ -1084,6 +1101,15 @@ export class LessonsView {
       this._setCurrentChip(vi);
     }
 
+    // Bow-zone guide: where on the bow the string should be right now
+    const bowZones = this.exercise.check === 'bowzones';
+    const vis = this.seq[run.idx];
+    if (bowZones && vis && !vis.note.rest && songT >= vis.start) {
+      const frac = Math.min(0.999, (songT - vis.start) / (vis.end - vis.start));
+      const down = vis.bowDir === 'down';
+      this.zones.setProgress(down ? frac : 1 - frac, (down ? 1 : 5) + Math.floor(frac * 4), vis.bowDir);
+    }
+
     // Score against what was heard (time shifted by input latency)
     const heardT = songT - latency;
     const tol = this._tolerance();
@@ -1101,6 +1127,14 @@ export class LessonsView {
         cur.frames++;
         if (freq) cur.heard++;
         if (inTune) { cur.inTune++; cur.cents.push(cents); }
+        // Loudness per bow zone (frog … tip) for the evenness check
+        const t = this._lastTone;
+        if (bowZones && freq && t && t.db != null) {
+          const f = (heardT - cur.start) / dur;
+          const zTime = Math.min(3, Math.floor(f * 4));
+          const z = cur.bowDir === 'up' ? 3 - zTime : zTime;
+          cur.zoneDb[z].push(t.db);
+        }
       }
     }
     this._showMeter(freq, cents, inTune);
@@ -1122,6 +1156,15 @@ export class LessonsView {
         run.centsAll.push(...it.cents);
         this.msgEl.className = `ls-msg ${it.result === 'clean' ? 'good' : it.result === 'miss' ? 'warn' : ''}`;
         this.msgEl.textContent = it.result === 'clean' ? 'On it!' : it.result === 'late' ? 'Almost: hold it in tune for longer.' : 'Missed. Keep going!';
+        if (bowZones) {
+          const j = judgeStroke(it.zoneDb);
+          this.zones.setZoneResults(j.results);
+          j.results.forEach((r, z) => run.zoneStats[z].push(r));
+          if (it.result === 'clean' && !j.even) it.result = 'late'; // in tune but uneven bow: half credit
+          const pitchMsg = it.result === 'miss' ? 'Pitch missed. ' : '';
+          this.zones.setMessage(pitchMsg + strokeAdvice(j), j.even && it.result === 'clean' ? 'good' : 'warn');
+          this.msgEl.textContent = it.result === 'clean' ? 'In tune and even. Great stroke!' : `${pitchMsg}${j.even ? 'Hold the note in tune for all four counts.' : 'Even out the bow (see the zones).'}`;
+        }
       }
       run.scored = k + 1;
       this._colorChip(k);
@@ -1166,7 +1209,9 @@ export class LessonsView {
         : `Intonation: you lean ${m > 0 ? 'sharp' : 'flat'} by about ${Math.abs(m)}¢.`));
     }
     let advice;
-    if (stars === 0) advice = 'Keep going! Slow down, or use "Wait for me", and aim for 60% to earn a star.';
+    if (stars === 0) advice = this.exercise.check === 'bowzones'
+      ? 'Keep going! Try a slower tempo, and keep the sound the same in every zone. 60% earns a star.'
+      : 'Keep going! Slow down, or use "Wait for me", and aim for 60% to earn a star.';
     else if (stars < 3) advice = 'Good work. Practise again for 3 stars: 95% clean notes.';
     else advice = 'Perfect! Try a faster tempo for extra challenge.';
     box.appendChild(el('p', 'ls-result-advice', advice));
@@ -1175,6 +1220,13 @@ export class LessonsView {
       box.appendChild(el('p', 'ls-result-unlock', nxt ? `Lesson complete! Unlocked: ${nxt.lesson.title}` : 'You have completed the entire course. Bravo, maestro!'));
     }
 
+    if (this.exercise.check === 'bowzones' && run.zoneStats) {
+      const score = run.zoneStats.map(a => a.reduce((x, r) => x + (r === 'good' ? 1 : r === 'ok' ? 0.5 : 0), 0) / (a.length || 1));
+      const worst = score.indexOf(Math.min(...score));
+      box.appendChild(el('div', 'ls-result-line', Math.min(...score) >= 0.8
+        ? 'Bow: even through all four zones. Beautiful whole bows!'
+        : `Bow: the ${ZONE_NAMES[worst]} zone needs the most work (${Math.round(score[worst] * 100)}% even).`));
+    }
     if (planDone) box.appendChild(el('p', 'ls-result-unlock', '✓ Ticked off today’s practice plan'));
     const ps = practiceStats();
     box.appendChild(el('p', 'ls-result-line', `Today: ${Math.floor(ps.todayMin)} of ${ps.goalMin} minutes${ps.streak > 1 ? ` · 🔥 ${ps.streak}-day streak` : ''}`));

@@ -8,12 +8,12 @@ A browser and Android app for violin and other bowed strings. It has three tabs:
 
 ## Lessons
 
-A step-by-step violin course for kids and beginners, all the way to master level: 75 lessons with about 200 exercises in five levels. Each lesson unlocks when you finish the one before it, or you can tick **Unlock all lessons**.
+A step-by-step violin course for kids and beginners, all the way to master level: 78 lessons with about 210 exercises in five levels. Each lesson unlocks when you finish the one before it, or you can tick **Unlock all lessons**.
 
 | Level | Intonation target | What you learn |
 | --- | --- | --- |
-| **1 Beginner** | ±40¢ | Hello Violin (string names: "Good Dogs Always Eat"), each open string, the Bow Highway (sweet spot), string crossings, reading open strings and A-string notes, fingers 1–4, D and A major, first tunes (Hot Cross Buns, Mary Had a Little Lamb, Twinkle, Ode to Joy) |
-| **2 Elementary** | ±30¢ | Two-octave G major, low 1 and low 2 finger patterns, bow lanes for soft and strong sound, reading D- and G-string notes, C/F/B♭ major, minor scales, eighth and dotted rhythms, arpeggios, Minuet in G, Amazing Grace, speed builder |
+| **1 Beginner** | ±40¢ | Hello Violin (string names: "Good Dogs Always Eat"), each open string, the Bow Highway (sweet spot), whole bows in 4 bow zones, octaves with whole bows, string crossings, reading open strings and A-string notes, fingers 1–4, D and A major, first tunes (Hot Cross Buns, Mary Had a Little Lamb, Twinkle, Ode to Joy) |
+| **2 Elementary** | ±30¢ | Whole-bow scales, two-octave G major, low 1 and low 2 finger patterns, bow lanes for soft and strong sound, reading D- and G-string notes, C/F/B♭ major, minor scales, eighth and dotted rhythms, arpeggios, Minuet in G, Amazing Grace, speed builder |
 | **3 Intermediate** | ±25¢ | 2nd and 3rd position, shifting, contact point and dynamics, reading ledger lines, vibrato, chromatic scale, double stops, sixteenths and triplets, harmonic and melodic minor, Canon, Greensleeves |
 | **4 Advanced** | ±18¢ | 4th and 5th position, three-octave scales and arpeggios, broken thirds, harmonics, sul tasto and sul ponticello tone colours, thirds and sixths, détaché and bariolage études |
 | **5 Master** | ±12¢ | 7th position and above, three-octave scales in several keys, ±8¢ precision drills, octaves, a fast étude at ♩=132, and a final recital |
@@ -29,6 +29,15 @@ How practice works:
 - **Stars.** 60% clean notes earns ★, 80% earns ★★, 95% earns ★★★, with confetti for three stars and for finishing a lesson.
 - **Today's practice.** Each day the app suggests a bow warm-up, two review exercises (the ones with the fewest stars or practised longest ago) and the next new exercise. It also shows minutes practised against a daily goal (10 minutes) and your streak of practice days.
 - **Extras.** **Listen** plays the exercise, **Play note** plays the current note, and an optional drone sounds the key note. Tempo can be set from 50% to 150%.
+
+### Whole bows in 4 bow zones
+
+A bow-distribution exercise that is common in violin teaching. The bow is split into four zones: frog, lower middle, upper middle and tip. Counts **1-2-3-4** are a down-bow (⊓) from the frog to the tip, one zone per count. Counts **5-6-7-8** are an up-bow (V) back to the frog.
+
+- **Lessons:** *Whole Bows: 4 Bow Zones* (open strings), *Octaves with Whole Bows* (open string, then the same note an octave higher with a finger: D, G, A and E) and *Whole-Bow Scales*.
+- **Bow-zone guide:** an animated bow follows the metronome. A big count shows 1–8 and the direction, a dot marks where the string should be on the bow, and the staff shows ⊓ and V bow marks.
+- **Scoring:** each note is one stroke. It scores fully only if it is in tune **and** the sound is equally strong in all four zones. The loudness in each zone is measured and the zones turn green, yellow or red. The app then says what went wrong, for example "the sound faded at the tip" or "too heavy at the frog". The result names the zone that needs the most work.
+- **Limit:** the microphone can't tell where along the bow the hair is. The guide shows where it *should* be, and evenness is judged from the sound.
 
 ### Bow Coach
 

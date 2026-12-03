@@ -13,7 +13,11 @@ import { scale, arpeggio, brokenThirds, brokenOctaves, chromatic, times, eachTim
  *   check: 'vibrato' | 'double' | 'harmonic'
  *          | 'tone'   – Bow Coach: the sound must come from `lane`
  *                       ('sweet' | 'tasto' | 'bridge') and be clean
- *          | 'steady' – Bow Coach: clean tone with an even bow,
+ *          | 'steady' – Bow Coach: clean tone with an even bow
+ *          | 'bowzones' – whole bows split into 4 zones: counts 1-2-3-4
+ *                       down-bow (frog → tip), 5-6-7-8 up-bow (tip → frog);
+ *                       each note is one stroke and is checked for an even
+ *                       sound in every zone (always played in tempo),
  *   reading: true  – note-reading practice: names are hidden until played,
  *   meter / pickup – time signature (beats per bar) and pickup beats for the staff,
  *   minPos / maxPos (restrict hand positions), tol (cents override), tip
@@ -153,6 +157,23 @@ const beginner = {
       ],
     },
     {
+      id: 'b-bow-zones',
+      title: 'Whole Bows: 4 Bow Zones',
+      summary: 'Split the bow into four zones: frog, lower middle, upper middle, tip. Count 1-2-3-4 going down-bow, one zone per count, then 5-6-7-8 coming back up.',
+      tips: [
+        'Before you start, find the four zones on your bow. Your teacher may mark them with little stickers or tape.',
+        'Down-bow (⊓) on 1-2-3-4: from the frog to the tip. Up-bow (V) on 5-6-7-8: from the tip back to the frog.',
+        'Move the same distance on every count. The orange dot shows where the string should be on the bow.',
+        'Keep the sound the same from frog to tip: use a little more weight near the tip, a little less at the frog.',
+      ],
+      exercises: [
+        ex('Open A, 8 counts', 'A4:4 A4:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 3 }),
+        ex('Open D, 8 counts', 'D4:4 D4:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 3 }),
+        ex('Open E and G', 'E5:4 E5:4 G3:4 G3:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 2 }),
+        ex('All four strings', 'G3:4 G3:4 D4:4 D4:4 A4:4 A4:4 E5:4 E5:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 1 }),
+      ],
+    },
+    {
       id: 'b-first-finger',
       title: 'First Finger',
       summary: 'Place your first finger a whole step above each open string.',
@@ -218,6 +239,23 @@ const beginner = {
         ex('A string: up to D', 'A4 B4 C#5 D5 C#5 B4', { reps: 4, beats: 2 }),
         ex('D string: up to G', 'D4 E4@D F#4 G4 F#4 E4@D', { reps: 4, beats: 2 }),
         ex('Ringing D: open D, then 3rd finger D', 'D4:2 D5:2', { reps: 6 }),
+      ],
+    },
+    {
+      id: 'b-octaves',
+      title: 'Octaves with Whole Bows',
+      summary: 'Play an open string for 8 counts, then the same note an octave higher with your finger for 8 counts, using all four bow zones each time.',
+      tips: [
+        'An octave is the same note, higher. Open D and 3rd finger D on the A string are an octave apart.',
+        'When the octave is in tune, the open string underneath rings along with it. Listen for that ring!',
+        '1-2-3-4 down-bow, 5-6-7-8 up-bow, just like the bow-zone lesson.',
+      ],
+      exercises: [
+        ex('D octave: open D → 3rd finger on A', 'D4:4 D4:4 D5:4 D5:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 2 }),
+        ex('G octave: open G → 3rd finger on D', 'G3:4 G3:4 G4:4 G4:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 2 }),
+        ex('A octave: open A → 3rd finger on E', 'A4:4 A4:4 A5:4 A5:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 2 }),
+        ex('E octave: 1st finger on D → open E', 'E4@D:4 E4@D:4 E5:4 E5:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 2 }),
+        ex('All four octaves', 'G3:4 G3:4 G4:4 G4:4 D4:4 D4:4 D5:4 D5:4 A4:4 A4:4 A5:4 A5:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 1 }),
       ],
     },
     {
@@ -372,6 +410,20 @@ const elementary = {
       exercises: [
         ex('D-string notes', 'D4:2 E4@D:2 F#4:2 G4:2 F#4:2 D4:2 G4:2 E4@D:2', { reps: 2, reading: true, holdSec: 0.6 }),
         ex('G-string notes', 'G3:2 A3:2 B3:2 C4:2 B3:2 G3:2 C4:2 A3:2', { reps: 2, reading: true, holdSec: 0.6 }),
+      ],
+    },
+    {
+      id: 'e-whole-bow-scales',
+      title: 'Whole-Bow Scales',
+      summary: 'A slow scale with a whole bow on every note: 4 counts each, alternating down-bow and up-bow, through all four zones.',
+      tips: [
+        'Change notes exactly at the frog and the tip, without a bump in the sound.',
+        'Let each finger land just before the bow change.',
+      ],
+      exercises: [
+        ex('D major, whole bows', 'D4:4 E4:4 F#4:4 G4:4 A4:4 B4:4 C#5:4 D5:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 1 }),
+        ex('G major, whole bows', 'G3:4 A3:4 B3:4 C4:4 D4:4 E4:4 F#4:4 G4:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 1 }),
+        ex('Octave check: D4 / D5 / D4', 'D4:4 D5:4 D5:4 D4:4', { mode: 'tempo', check: 'bowzones', bpm: 60, reps: 2 }),
       ],
     },
     {

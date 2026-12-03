@@ -468,3 +468,49 @@
   to { transform: translate(var(--drift), 105vh) rotate(720deg); opacity: 0.9; }
 }
 @media (prefers-reduced-motion: reduce) { .ls-confetti { display: none; } }
+
+/* ───────── Bow zones (whole-bow distribution) ───────── */
+
+.bz-root {
+  margin-top: 14px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.bz-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bz-count {
+  min-width: 44px; height: 44px; border-radius: 22px;
+  display: inline-grid; place-items: center;
+  background: var(--accent); color: var(--bg-primary);
+  font-size: 24px; font-weight: 700;
+}
+.bz-dir { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+.bz-dir.down { color: #b0521c; }
+.bz-dir.up { color: #2d64a8; }
+.bz-svg { width: 100%; max-width: 620px; height: auto; display: block; margin: 6px auto 0; }
+.bz-zone { fill: #f3ead6; stroke: #c8bfb0; stroke-width: 1; transition: fill 0.2s; }
+.bz-zone.now { fill: #ffe2a8; stroke: #c49a2a; stroke-width: 2; }
+.bz-zone.good { fill: #bfe6bb; }
+.bz-zone.ok { fill: #f3dc9c; }
+.bz-zone.bad { fill: #f0b8b8; }
+.bz-zone.now.good, .bz-zone.now.ok, .bz-zone.now.bad { stroke: #c49a2a; }
+.bz-zname { font: 700 10px Georgia, serif; letter-spacing: 0.5px; fill: var(--text-secondary); text-anchor: middle; }
+.bz-cnt { font: 700 19px Georgia, serif; text-anchor: middle; }
+.bz-cnt.down { fill: #b0521c; }
+.bz-cnt.up { fill: #2d64a8; }
+.bz-stick { fill: #6b3c1c; }
+.bz-frog { fill: #2a2420; }
+.bz-tip { fill: #f1e9d6; stroke: #6b3c1c; }
+.bz-legend { display: flex; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap; font-size: 13px; font-weight: 600; margin-top: 2px; }
+.bz-legend .down { color: #b0521c; }
+.bz-legend .up { color: #2d64a8; }
+.bz-marker { transition: transform 0.06s linear; }
+.bz-marker.idle { opacity: 0; }
+.bz-string { stroke: #8a7a5a; stroke-width: 2; }
+.bz-dot { fill: #e07b2a; stroke: #fff; stroke-width: 2; }
+.bz-msg { font-size: 14px; color: var(--text-secondary); margin-top: 4px; min-height: 20px; }
+.bz-msg.good { color: var(--green); font-weight: 600; }
+.bz-msg.warn { color: #8a6a10; font-weight: 600; }
+.ls-st-bowmark { fill: none; stroke: #1a2744; stroke-width: 2; stroke-linejoin: round; }
+.ls-check.disabled { opacity: 0.45; }
