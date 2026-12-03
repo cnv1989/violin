@@ -11,6 +11,12 @@ import { BowZones, judgeStroke, strokeAdvice, ZONE_NAMES } from './bow-zones.js'
 import { ToneAnalyzer, toneAdvice } from '../audio/tone-analyzer.js';
 import { SongSynth } from '../audio/song-synth.js';
 import { midiToFrequency, getNoteInfo } from '../audio/note-utils.js';
+import { PlayFx } from './play-fx.js';
+import { gemIcon, showChest, treasureShelf } from './rewards-ui.js';
+import {
+  jarCount, addGolden, bestGolden, recordGolden, gemFor, GEM_LABEL, DIAMOND_GOLDEN, claimChest, resetRewards,
+} from '../lessons/rewards-store.js';
+import { TakeRecorder, saveTake, getTake } from '../lessons/recordings.js';
 
 /**
  * Lessons tab: a graded violin course (Beginner → Master).
@@ -26,6 +32,16 @@ function el(tag, cls, text) {
   if (text != null) e.textContent = text;
   return e;
 }
+
+const TIER_MSG = {
+  golden: 'Golden note! In tune, clean and even.',
+  great: 'Great! Nice and in tune.',
+  good: 'Good! Now make it shine: centre the pitch, smooth bow.',
+  late: 'Almost: hold it in tune for longer.',
+  miss: 'Missed. Keep going!',
+};
+const GEM_RANK = { none: 0, bronze: 1, silver: 2, gold: 3, diamond: 4 };
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
 const ORD = ['open', '1st', '2nd', '3rd', '4th'];
 const POS_NAME = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'} position`;
@@ -174,6 +190,9 @@ export class LessonsView {
     this._synth = null;
     this._drone = null;
     this._demoUntil = 0;
+    this._assist = {};        // per-exercise helper / challenge for this session
+    this._sessionGolden = 0;  // golden notes since the app opened (better chest odds)
+    this.recorder = new TakeRecorder();
     this._renderBrowser();
   }
 
@@ -225,6 +244,7 @@ export class LessonsView {
     top.append(titleBox, stats, actions);
     b.appendChild(top);
     b.appendChild(this._renderToday());
+    b.appendChild(treasureShelf(this._gemCounts(), () => this._renderBrowser()));
 
     LEVELS.forEach((level, li) => {
       const sec = el('section', 'ls-level');
@@ -267,13 +287,25 @@ export class LessonsView {
     const foot = el('div', 'ls-foot');
     const reset = el('button', 'ls-btn ghost', 'Reset lesson progress');
     reset.addEventListener('click', () => {
-      if (confirm('Erase all lesson stars and progress?')) {
+      if (confirm('Erase all lesson stars, gems, treasures and progress?')) {
         resetLessonProgress();
+        resetRewards();
         this._renderBrowser();
       }
     });
     foot.append(el('p', 'ls-foot-text', 'Tip: tune your violin in the Workstation tab before each session. Pitch detection works best in a quiet room with the microphone close to the violin.'), reset);
     b.appendChild(foot);
+  }
+
+  _gemCounts() {
+    const counts = {};
+    for (const { lesson } of ALL_LESSONS) {
+      lesson.exercises.forEach((_, i) => {
+        const g = gemFor(getExercise(lesson.id, i).stars, bestGolden(lesson.id, i));
+        counts[g] = (counts[g] || 0) + 1;
+      });
+    }
+    return counts;
   }
 
   _stat(value, name) {
@@ -407,6 +439,7 @@ export class LessonsView {
   }
 
   closeLesson() {
+    this._stopAudio();
     this._flushPractice();
     this._stopRun();
     this._stopDrone();
@@ -484,6 +517,12 @@ export class LessonsView {
     this.detEl = el('div', 'ls-detected', 'Listening…');
 
     stage.append(this.exTitle, this.exInfo, card);
+    this.fx = new PlayFx(stage, {
+      getSynth: () => this._getSynth(),
+      getVolume: () => this.settings.volume,
+      soundsOn: () => this.settings.rewardSounds !== false,
+    });
+    this.fx.setJar(jarCount());
     this.zones = new BowZones(stage);
     stage.append(meter, ticks, this.detEl);
     this.coach = new BowCoach(stage, this.tone, { compact: true });
@@ -519,6 +558,10 @@ export class LessonsView {
     });
     this._checkbox(opts, 'Metronome click', this.settings.click, (v) => {
       this.settings.click = v;
+      this._persist();
+    });
+    this._checkbox(opts, 'Reward sounds', this.settings.rewardSounds !== false, (v) => {
+      this.settings.rewardSounds = v;
       this._persist();
     });
     const tempo = el('label', 'ls-range');
@@ -576,13 +619,18 @@ export class LessonsView {
     this.lesson.exercises.forEach((ex, i) => {
       const rec = getExercise(this.lesson.id, i);
       const b = el('button', `ls-extab${i === this.exIndex ? ' active' : ''}${rec.stars ? ' done' : ''}`);
-      b.append(el('span', 'ls-extab-n', `${i + 1}. ${ex.title}`), el('span', 'ls-extab-s', starText(rec.stars)));
+      const gem = gemFor(rec.stars, bestGolden(this.lesson.id, i));
+      const right = el('span', 'ls-extab-s');
+      right.append(gemIcon(gem, 18), document.createTextNode(` ${starText(rec.stars)}`));
+      right.title = GEM_LABEL[gem];
+      b.append(el('span', 'ls-extab-n', `${i + 1}. ${ex.title}`), right);
       b.addEventListener('click', () => this.selectExercise(i));
       this.exTabs.appendChild(b);
     });
   }
 
   selectExercise(i) {
+    this._stopAudio();
     this._stopRun();
     this.exIndex = i;
     this.exercise = this.lesson.exercises[i];
@@ -590,8 +638,15 @@ export class LessonsView {
     this._prepareExercise();
   }
 
+  /** Helper / challenge state for the current exercise (this session only). */
+  _assistFor() {
+    const k = `${this.lesson.id}#${this.exIndex}`;
+    if (!this._assist[k]) this._assist[k] = { tempo: 1, tolAdd: 0, fails: 0 };
+    return this._assist[k];
+  }
+
   _tolerance() {
-    return this.exercise.tol ?? this.level.tolerance;
+    return (this.exercise.tol ?? this.level.tolerance) + this._assistFor().tolAdd;
   }
 
   _mode() {
@@ -600,7 +655,7 @@ export class LessonsView {
   }
 
   _bpm() {
-    return (this.exercise.bpm || 60) * this.settings.tempoPct / 100;
+    return (this.exercise.bpm || 60) * this.settings.tempoPct / 100 * this._assistFor().tempo;
   }
 
   _updateTempoLabel() {
@@ -613,9 +668,18 @@ export class LessonsView {
     this._stopRun();
     const ex = this.exercise;
     this.notes = assignFingering(parseNotes(ex.notes, ex.beats ?? 1), ex);
-    const rec = getExercise(this.lesson.id, this.exIndex);
     this.exTitle.textContent = ex.title;
     const mode = this._mode();
+    this._renderExInfo();
+    this._updateTempoLabel();
+    this.btnSkip.classList.toggle('hidden', mode === 'tempo');
+    this._prepareRest(ex, mode);
+  }
+
+  _renderExInfo() {
+    const ex = this.exercise;
+    const mode = this._mode();
+    const rec = getExercise(this.lesson.id, this.exIndex);
     const parts = [
       mode === 'tempo' ? `In tempo · ♩=${ex.bpm}` : 'Wait mode: hold each note in tune',
       `${ex.reps} × through`,
@@ -625,9 +689,14 @@ export class LessonsView {
     if (ex.check === 'double') parts.push('double stops');
     if (ex.check === 'bowzones') parts.push('4 counts down-bow, 4 counts up-bow');
     if (rec.plays) parts.push(`best ${Math.round(rec.best * 100)}%`);
+    const as = this._assistFor();
+    if (as.tempo < 1) parts.push(`helper: ${Math.round(as.tempo * 100)}% speed`);
+    if (as.tempo > 1) parts.push(`challenge: ${Math.round(as.tempo * 100)}% speed`);
+    if (as.tolAdd > 0) parts.push('helper: a little more room for tuning');
     this.exInfo.textContent = parts.join(' · ');
-    this._updateTempoLabel();
-    this.btnSkip.classList.toggle('hidden', mode === 'tempo');
+  }
+
+  _prepareRest(ex, mode) {
     const bz = ex.check === 'bowzones';
     this.zones.show(bz);
     this.waitCb.disabled = bz; // whole-bow exercises are always counted
@@ -654,6 +723,8 @@ export class LessonsView {
     this.holdFill.style.width = '0%';
     this.btnStart.textContent = 'Start';
     this.resultEl.classList.add('hidden');
+    this.fx.resetRun();
+    this.fx.setGrowth(0, false);
     if (this.settings.drone) this._startDrone();
   }
 
@@ -698,6 +769,7 @@ export class LessonsView {
     this.descEl.textContent = note ? (hide ? 'Read the highlighted note on the staff and play it' : describe(note, this.exercise.check)) : '';
     this.fb.setTarget(hide ? null : note, this.exercise.check);
     this.coach?.setTarget(this.exercise.check === 'tone' ? this.exercise.lane : this.exercise.check === 'steady' ? 'sweet' : null);
+    if (note && !note.rest) this.fx?.setString(note.string);
     const tol = this._tolerance();
     this.meterZone.style.left = `${50 - tol}%`;
     this.meterZone.style.width = `${tol * 2}%`;
@@ -802,7 +874,9 @@ export class LessonsView {
     // Cancel a "Listen" demo that may still be playing
     this._synth?.stopAll();
     this._demoUntil = 0;
-    for (const item of this.seq) item.result = null;
+    for (const item of this.seq) { item.result = null; item.tier = null; item.tone = []; }
+    this.fx.resetRun();
+    this.recorder.start(this.deps.getInputStream?.());
     const mode = this._mode();
     this._renderStrip(0);
     const run = {
@@ -862,6 +936,7 @@ export class LessonsView {
     this._run = null;
     this._synth?.stopAll();
     if (this.btnStart) this.btnStart.textContent = 'Start';
+    this.recorder.cancel();
     if (wasActive) this.onPlayingChange?.(false);
   }
 
@@ -869,6 +944,8 @@ export class LessonsView {
     const run = this._run;
     if (!run || run.mode !== 'hold' || run.state !== 'playing') return;
     this.seq[run.idx].result = 'miss';
+    this.seq[run.idx].tier = 'miss';
+    this.fx.noteDone('miss');
     this._colorChip(run.idx);
     this._advanceHold();
   }
@@ -884,6 +961,7 @@ export class LessonsView {
   }
 
   _showMeter(freq, cents, inTune) {
+    this.fx?.frame({ freq, cents, inTune, tone: this._lastTone });
     if (freq == null || cents == null) {
       this.meterNeedle.classList.add('idle');
       this.detEl.textContent = 'Listening…';
@@ -992,6 +1070,7 @@ export class LessonsView {
       run.wrongMs = Math.max(0, run.wrongMs - dt);
       run.window.push({ t: now, cents });
       while (run.window.length && now - run.window[0].t > holdMs) run.window.shift();
+      this._sampleTone(item);
     } else {
       run.silentMs = 0;
       run.wrongMs += dt;
@@ -1013,6 +1092,7 @@ export class LessonsView {
 
     const frac = Math.min(1, run.inTuneMs / holdMs);
     this.holdFill.style.width = `${frac * 100}%`;
+    this.fx.setGrowth(frac, inTune);
     this.holdFill.classList.toggle('good', frac > 0);
 
     if (run.inTuneMs >= holdMs) {
@@ -1040,11 +1120,66 @@ export class LessonsView {
       const late = tookMs > holdMs + 5000;
       for (const w of run.window) run.centsAll.push(w.cents);
       item.result = run.missed || late ? 'late' : 'clean';
+      item.tier = this._tierFor(item, run.window.map(w => w.cents), { longNote: holdMs >= 800 });
       this.msgEl.className = 'ls-msg good';
-      this.msgEl.textContent = item.result === 'clean' ? 'Nice!' : 'Got it. Try to find it faster next time.';
+      this.msgEl.textContent = item.result === 'clean' ? TIER_MSG[item.tier] : 'Got it. Try to find it faster next time.';
+      this._onNoteTier(item, true);
       this._colorChip(run.idx);
       this._advanceHold();
     }
+  }
+
+  /** Keep tone snapshots while a note is in tune (for Great / Golden). */
+  _sampleTone(item) {
+    const t = this._lastTone;
+    if (!item.tone) item.tone = [];
+    if (t && t.sounding && !t.tooHigh && t.quality) item.tone.push({ q: t.quality, lane: t.lane, st: t.steadiness ?? 0 });
+  }
+
+  /**
+   * Good / Great / Golden for a note that passed.
+   *  great:  pitch well centred, mostly clean tone
+   *  golden: centred pitch, clean tone in the right lane, even bow
+   * Helpers (extra tuning room) don't count towards Great / Golden.
+   */
+  _tierFor(item, cents, { longNote = false, inTuneShare = 1 } = {}) {
+    if (item.result === 'miss') return 'miss';
+    if (item.result !== 'clean') return 'late';
+    const ex = this.exercise;
+    const tol = this._tolerance() - this._assistFor().tolAdd;
+    if (!cents.length) return 'good';
+    const dev = ex.check === 'vibrato' ? Math.abs(mean(cents)) : mean(cents.map(Math.abs));
+    const tone = item.tone || [];
+    let clean = 1;
+    let lane = 1;
+    let steady = 1;
+    if (!['double', 'harmonic'].includes(ex.check) && tone.length >= 3) {
+      clean = tone.filter(t => t.q === 'clean').length / tone.length;
+      const target = ex.check === 'tone' ? ex.lane : 'sweet';
+      lane = tone.filter(t => t.lane === target).length / tone.length;
+      if (longNote) {
+        const tail = tone.slice(-Math.max(2, Math.floor(tone.length / 3))).map(t => t.st).sort((a, b) => a - b);
+        steady = tail[Math.floor(tail.length / 2)];
+      }
+    }
+    const great = dev <= tol * 0.6 && clean >= 0.6 && inTuneShare >= 0.6;
+    if (!great) return 'good';
+    let golden = dev <= tol * 0.45 && clean >= 0.75 && lane >= 0.6 && steady >= 0.55 && inTuneShare >= 0.75;
+    if (item.stroke) golden = golden && item.stroke.even && item.stroke.spread <= 5;
+    return golden ? 'golden' : 'great';
+  }
+
+  /** Celebrate a finished note (and fill the Golden Note jar). */
+  _onNoteTier(item, hold) {
+    const tier = item.tier;
+    const sec = this.fx.noteDone(tier, { silent: !hold });
+    if (tier === 'golden') {
+      addGolden(1);
+      this._sessionGolden++;
+      this.fx.setJar(jarCount(), true);
+    }
+    // Don't let our own chime be heard as the next note
+    if (hold && sec > 0) this._demoUntil = performance.now() + sec * 1000 + 80;
   }
 
   _advanceHold() {
@@ -1126,7 +1261,7 @@ export class LessonsView {
       if (heardT - cur.start >= grace) {
         cur.frames++;
         if (freq) cur.heard++;
-        if (inTune) { cur.inTune++; cur.cents.push(cents); }
+        if (inTune) { cur.inTune++; cur.cents.push(cents); this._sampleTone(cur); }
         // Loudness per bow zone (frog … tip) for the evenness check
         const t = this._lastTone;
         if (bowZones && freq && t && t.db != null) {
@@ -1139,8 +1274,10 @@ export class LessonsView {
     }
     this._showMeter(freq, cents, inTune);
     if (cur && !cur.note.rest) {
-      this.holdFill.style.width = `${Math.min(100, ((heardT - cur.start) / (cur.end - cur.start)) * 100)}%`;
+      const prog = Math.min(1, (heardT - cur.start) / (cur.end - cur.start));
+      this.holdFill.style.width = `${prog * 100}%`;
       this.holdFill.classList.toggle('good', inTune);
+      this.fx.setGrowth(prog * (cur.frames ? cur.inTune / cur.frames : 0), inTune);
     }
 
     // Finalise notes whose (latency-shifted) window has passed
@@ -1161,10 +1298,17 @@ export class LessonsView {
           this.zones.setZoneResults(j.results);
           j.results.forEach((r, z) => run.zoneStats[z].push(r));
           if (it.result === 'clean' && !j.even) it.result = 'late'; // in tune but uneven bow: half credit
+          it.stroke = j;
           const pitchMsg = it.result === 'miss' ? 'Pitch missed. ' : '';
           this.zones.setMessage(pitchMsg + strokeAdvice(j), j.even && it.result === 'clean' ? 'good' : 'warn');
           this.msgEl.textContent = it.result === 'clean' ? 'In tune and even. Great stroke!' : `${pitchMsg}${j.even ? 'Hold the note in tune for all four counts.' : 'Even out the bow (see the zones).'}`;
         }
+      }
+      if (!it.note.rest) {
+        const frac = it.frames ? it.inTune / it.frames : 0;
+        it.tier = this._tierFor(it, it.cents, { longNote: it.end - it.start >= 1, inTuneShare: frac });
+        if (it.result === 'clean' && !bowZones) this.msgEl.textContent = TIER_MSG[it.tier];
+        this._onNoteTier(it, false);
       }
       run.scored = k + 1;
       this._colorChip(k);
@@ -1178,42 +1322,109 @@ export class LessonsView {
     run.state = 'done';
     this.onPlayingChange?.(false);
     this.btnStart.textContent = 'Start';
+    const lessonId = this.lesson.id;
+    const exI = this.exIndex;
     const scored = this.seq.filter(it => !it.note.rest);
     const pts = scored.reduce((a, it) => a + (it.result === 'clean' ? 1 : it.result === 'late' ? 0.5 : 0), 0);
     const acc = scored.length ? pts / scored.length : 0;
     const stars = starsFor(acc);
+    const prevRec = getExercise(lessonId, exI);
+    const prevShare = bestGolden(lessonId, exI);
+    const prevGem = gemFor(prevRec.stars, prevShare);
     const wasComplete = isLessonComplete(this.lesson);
-    const { improved } = recordRun(this.lesson.id, this.exIndex, acc, stars);
+    const { improved } = recordRun(lessonId, exI, acc, stars);
     const nowComplete = isLessonComplete(this.lesson);
+
+    // Tiers, golden share and gems
+    const count = (t) => scored.filter(it => it.tier === t).length;
+    const golden = count('golden');
+    const share = scored.length ? golden / scored.length : 0;
+    if (stars >= 1) recordGolden(lessonId, exI, share);
+    const runGem = gemFor(stars, share);
+    const bestGem = gemFor(getExercise(lessonId, exI).stars, bestGolden(lessonId, exI));
+    const newGem = GEM_RANK[bestGem] > GEM_RANK[prevGem];
+
     this._renderExTabs();
     this._flushPractice();
-    const planDone = stars >= 1 && markPlanProgress(this.lesson.id, this.exIndex);
-    if (stars === 3 || (!wasComplete && nowComplete)) this._confetti();
+    const planDone = stars >= 1 && markPlanProgress(lessonId, exI);
+    if (stars === 3 || newGem || (!wasComplete && nowComplete)) this._confetti();
 
+    // Helper / challenge: keep the child in the "just right" zone
+    const as = this._assistFor();
+    let assistMsg = null;
+    if (stars === 0) {
+      as.fails++;
+      if (as.fails >= 2) {
+        as.fails = 0;
+        if (run.mode === 'tempo' && as.tempo > 0.6) {
+          as.tempo = Math.max(0.6, +(Math.min(1, as.tempo) - 0.15).toFixed(2));
+          assistMsg = `Let’s slow it down a little, to ${Math.round(as.tempo * 100)}% speed. You’ve got this!`;
+        } else if (as.tolAdd < 16) {
+          as.tolAdd += 8;
+          assistMsg = 'I’ll give you a little more room for tuning. Try again!';
+        }
+      }
+    } else {
+      as.fails = 0;
+      if (stars === 3 && (as.tempo < 1 || as.tolAdd > 0)) {
+        if (as.tempo < 1) as.tempo = Math.min(1, +(as.tempo + 0.15).toFixed(2));
+        as.tolAdd = Math.max(0, as.tolAdd - 8);
+        assistMsg = 'Super! Next time a little less help.';
+      }
+    }
+
+    if (assistMsg) { this._renderExInfo(); this._updateTempoLabel(); }
     const cs = run.centsAll;
-    const mean = cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : 0;
+    const avg = mean(cs);
     const clean = scored.filter(it => it.result === 'clean').length;
 
     const r = this.resultEl;
     r.innerHTML = '';
     const box = el('div', 'ls-result-box');
-    box.append(
+    const gemRow = el('div', `ls-result-gem gem-${runGem}`);
+    gemRow.appendChild(gemIcon(runGem, 72));
+    const gemText = el('div', 'ls-result-gem-t');
+    gemText.append(
+      el('div', 'ls-result-gem-name', runGem === 'none' ? 'Keep going!' : `${GEM_LABEL[runGem]} gem${runGem === 'diamond' ? '!!' : '!'}`),
       el('div', 'ls-result-stars', starText(stars)),
-      el('div', 'ls-result-acc', `${Math.round(acc * 100)}%`),
-      el('div', 'ls-result-line', `${clean} of ${scored.length} notes clean${improved ? ' · new best!' : ''}`),
     );
+    if (newGem && bestGem !== 'none') gemText.appendChild(el('div', 'ls-result-new', `New ${GEM_LABEL[bestGem].toLowerCase()} gem for this exercise!`));
+    gemRow.appendChild(gemText);
+    box.append(gemRow, el('div', 'ls-result-acc', `${Math.round(acc * 100)}%`),
+      el('div', 'ls-result-line', `${clean} of ${scored.length} notes in tune${improved ? ' · new best!' : ''}`));
+
+    const tiers = el('div', 'ls-tiers');
+    for (const [t, name] of [['golden', 'Golden'], ['great', 'Great'], ['good', 'Good']]) {
+      const c = el('span', `ls-tier ${t}`);
+      c.append(el('b', null, String(count(t))), el('span', null, name));
+      tiers.appendChild(c);
+    }
+    box.appendChild(tiers);
+    if (this.fx.bestCombo >= 3) box.appendChild(el('div', 'ls-result-line', `Best streak: ${this.fx.bestCombo} notes in a row`));
+
+    // Race your best
+    const need = Math.ceil(DIAMOND_GOLDEN * scored.length);
+    const prevBest = Math.round(prevShare * scored.length);
+    let goal;
+    if (runGem === 'diamond') goal = 'Diamond! Beautiful tuning and a beautiful bow.';
+    else if (golden > prevBest && prevBest > 0) goal = `New record: ${golden} golden notes (was ${prevBest})! ${need - golden > 0 ? `${need - golden} more for a diamond.` : ''}`;
+    else if (stars >= 3) goal = `Diamond challenge: ${need} golden notes (you got ${golden}). Centre each note and keep the bow smooth in the sweet spot.`;
+    else goal = golden > 0 ? `You made ${golden} golden note${golden > 1 ? 's' : ''}! Can you make ${golden + 1}?` : 'Golden notes: in tune, a clean sound and a smooth bow. Can you make one?';
+    box.appendChild(el('p', 'ls-result-goal', goal));
+
     if (cs.length > 4) {
-      const m = Math.round(mean);
+      const m = Math.round(avg);
       box.appendChild(el('div', 'ls-result-line', Math.abs(m) <= 3
-        ? 'Intonation: centred. Excellent.'
-        : `Intonation: you lean ${m > 0 ? 'sharp' : 'flat'} by about ${Math.abs(m)}¢.`));
+        ? 'Tuning: right in the middle. Excellent.'
+        : `Tuning: you lean a little ${m > 0 ? 'sharp (high)' : 'flat (low)'}, about ${Math.abs(m)}¢.`));
     }
     let advice;
-    if (stars === 0) advice = this.exercise.check === 'bowzones'
-      ? 'Keep going! Try a slower tempo, and keep the sound the same in every zone. 60% earns a star.'
-      : 'Keep going! Slow down, or use "Wait for me", and aim for 60% to earn a star.';
-    else if (stars < 3) advice = 'Good work. Practise again for 3 stars: 95% clean notes.';
-    else advice = 'Perfect! Try a faster tempo for extra challenge.';
+    if (assistMsg) advice = assistMsg;
+    else if (stars === 0) advice = this.exercise.check === 'bowzones'
+      ? 'Good try! Keep the sound the same in every zone. Try again, you’re learning!'
+      : 'Good try! Listen once more, then play it slowly. 60% earns a star.';
+    else if (stars < 3) advice = 'Good work! Play it again for 3 stars.';
+    else advice = runGem === 'diamond' ? 'Perfect! Ready for a challenge?' : 'Perfect! Try a challenge below, or go for the diamond.';
     box.appendChild(el('p', 'ls-result-advice', advice));
     if (!wasComplete && nowComplete) {
       const nxt = ALL_LESSONS[this.lessonIndex + 1];
@@ -1221,7 +1432,7 @@ export class LessonsView {
     }
 
     if (this.exercise.check === 'bowzones' && run.zoneStats) {
-      const score = run.zoneStats.map(a => a.reduce((x, r) => x + (r === 'good' ? 1 : r === 'ok' ? 0.5 : 0), 0) / (a.length || 1));
+      const score = run.zoneStats.map(a => a.reduce((x, z) => x + (z === 'good' ? 1 : z === 'ok' ? 0.5 : 0), 0) / (a.length || 1));
       const worst = score.indexOf(Math.min(...score));
       box.appendChild(el('div', 'ls-result-line', Math.min(...score) >= 0.8
         ? 'Bow: even through all four zones. Beautiful whole bows!'
@@ -1230,31 +1441,125 @@ export class LessonsView {
     if (planDone) box.appendChild(el('p', 'ls-result-unlock', '✓ Ticked off today’s practice plan'));
     const ps = practiceStats();
     box.appendChild(el('p', 'ls-result-line', `Today: ${Math.floor(ps.todayMin)} of ${ps.goalMin} minutes${ps.streak > 1 ? ` · 🔥 ${ps.streak}-day streak` : ''}`));
+
+    // Treasure chests
+    const chests = [];
+    if (!wasComplete && nowComplete && claimChest(`lesson:${lessonId}`)) chests.push('You finished a whole lesson!');
+    if (planDone && todayPlan().every(it => it.done) && claimChest('plan')) chests.push('You finished today’s practice!');
+    if (chests.length) {
+      const cb = el('button', 'ls-btn chest', chests.length > 1 ? `🎁 Open your ${chests.length} treasure chests!` : '🎁 Open your treasure chest!');
+      cb.addEventListener('click', async () => {
+        cb.remove();
+        for (const title of chests) {
+          await showChest({ title, golden: this._sessionGolden, synth: this._getSynth(), onEquip: () => this.fx.applyTreasures() });
+        }
+        this.fx.applyTreasures();
+      });
+      box.appendChild(cb);
+    }
+
+    // Then vs Now
+    const tvn = el('div', 'ls-tvn hidden');
+    box.appendChild(tvn);
+    this._renderThenNow(tvn, lessonId, exI, acc, stars);
+
     const btns = el('div', 'ls-result-btns');
-    const again = el('button', 'ls-btn', 'Practise again');
-    again.addEventListener('click', () => { r.classList.add('hidden'); this._startRun(); });
+    const again = el('button', 'ls-btn', 'Play again');
+    again.addEventListener('click', () => { this._stopAudio(); this._prepareExercise(); this._startRun(); });
     btns.appendChild(again);
+    if (stars === 3 && as.tempo <= 1 && as.tolAdd === 0) {
+      if (run.mode === 'tempo' && as.tempo < 1.3) {
+        const ch = el('button', 'ls-btn challenge', '⚡ Challenge: faster!');
+        ch.addEventListener('click', () => {
+          as.tempo = +(Math.max(1, as.tempo) + 0.1).toFixed(2);
+          this._stopAudio(); this._prepareExercise(); this._startRun();
+        });
+        btns.appendChild(ch);
+      }
+      if (this.settings.showNames && !this.exercise.reading) {
+        const ch = el('button', 'ls-btn challenge', '👀 Challenge: no letter names');
+        ch.addEventListener('click', () => {
+          this.settings.showNames = false;
+          this._persist();
+          if (this.namesCb) this.namesCb.checked = false;
+          this._stopAudio(); this._prepareExercise(); this._startRun();
+        });
+        btns.appendChild(ch);
+      }
+    }
     const nextEx = this.exIndex + 1 < this.lesson.exercises.length;
     if (nextEx) {
       const n = el('button', 'ls-btn primary', 'Next exercise ›');
-      n.addEventListener('click', () => this.selectExercise(this.exIndex + 1));
+      n.addEventListener('click', () => { this._stopAudio(); this.selectExercise(this.exIndex + 1); });
       btns.appendChild(n);
     } else {
       const nxt = ALL_LESSONS[this.lessonIndex + 1];
       if (nxt && isLessonUnlocked(nxt.lesson.id)) {
         const n = el('button', 'ls-btn primary', 'Next lesson ›');
-        n.addEventListener('click', () => this.openLesson(nxt.lesson.id, 0));
+        n.addEventListener('click', () => { this._stopAudio(); this.openLesson(nxt.lesson.id, 0); });
         btns.appendChild(n);
       }
     }
     const close = el('button', 'ls-btn ghost', 'Close');
-    close.addEventListener('click', () => r.classList.add('hidden'));
+    close.addEventListener('click', () => { this._stopAudio(); r.classList.add('hidden'); });
     btns.appendChild(close);
     box.appendChild(btns);
     r.appendChild(box);
     r.classList.remove('hidden');
     this.msgEl.className = 'ls-msg';
     this.msgEl.textContent = 'Finished. Press Start to go again.';
+  }
+
+  /** Save this take and offer "Then vs Now" when there's an older one. */
+  async _renderThenNow(box, lessonId, exI, acc, stars) {
+    const blob = await this.recorder.stop();
+    if (!blob) return;
+    const then = await getTake(lessonId, exI, 'then');
+    await saveTake(lessonId, exI, blob, { acc, stars });
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
+    box.innerHTML = '';
+    const row = el('div', 'ls-tvn-row');
+    if (then && then.at < dayStart.getTime()) {
+      box.appendChild(el('div', 'ls-tvn-title', '🎧 Then vs Now: hear how much you’ve grown!'));
+      const d = new Date(then.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      row.append(this._playBtn(`▶ Then (${d})`, then.blob), this._playBtn('▶ Now', blob));
+    } else {
+      box.appendChild(el('div', 'ls-tvn-title', '🎧 I saved your playing!'));
+      row.appendChild(this._playBtn('▶ Hear yourself', blob));
+      box.appendChild(row);
+      box.appendChild(el('div', 'ls-tvn-sub', 'Come back another day to compare Then vs Now.'));
+      box.classList.remove('hidden');
+      return;
+    }
+    box.appendChild(row);
+    box.classList.remove('hidden');
+  }
+
+  _playBtn(text, blob) {
+    const b = el('button', 'ls-btn tvn', text);
+    b.addEventListener('click', () => {
+      const playing = b.classList.contains('playing');
+      this._stopAudio();
+      if (playing) return;
+      const url = URL.createObjectURL(blob);
+      const a = new Audio(url);
+      a.volume = Math.min(1, 0.4 + this.settings.volume);
+      this._audio = { a, url, b };
+      b.classList.add('playing');
+      a.addEventListener('ended', () => this._stopAudio());
+      a.play().catch(() => this._stopAudio());
+    });
+    return b;
+  }
+
+  _stopAudio() {
+    if (!this._audio) return;
+    const { a, url, b } = this._audio;
+    this._audio = null;
+    a.pause();
+    URL.revokeObjectURL(url);
+    b.classList.remove('playing');
   }
 
   /** Pause practice when leaving the tab. */

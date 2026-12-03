@@ -104,6 +104,7 @@ export function getLessonSettings() {
     volume: 0.5,
     showNames: true,    // letter names under the staff
     dailyGoal: 10,      // minutes
+    rewardSounds: true, // chimes for Great / Golden notes
     ...load(SETTINGS_KEY, {}),
   };
 }

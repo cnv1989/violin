@@ -39,6 +39,20 @@ A bow-distribution exercise that is common in violin teaching. The bow is split 
 - **Scoring:** each note is one stroke. It scores fully only if it is in tune **and** the sound is equally strong in all four zones. The loudness in each zone is measured and the zones turn green, yellow or red. The app then says what went wrong, for example "the sound faded at the tip" or "too heavy at the frog". The result names the zone that needs the most work.
 - **Limit:** the microphone can't tell where along the bow the hair is. The guide shows where it *should* be, and evenness is judged from the sound.
 
+### Making practice fun
+
+While a child plays, the lesson reacts straight away:
+
+- **A string animal**: Bruno the Bear (G), Dot the Dog (D), Ava the Cat (A) and Eli the Bird (E). It bounces when the note is in tune and tilts its head when it drifts.
+- **A balloon** inflates while the note is held in tune and pops with sparkles on a Golden note.
+- **A sound ribbon** is smooth and wide for an even bow, wobbles when the pitch drifts, and turns jagged when the tone gets scratchy.
+- **Good / Great / Golden** for every note. Golden means in tune, a clean tone in the sweet spot, and an even bow. Each Golden note goes into the **Golden Note jar**. A **combo counter** counts in-tune notes in a row.
+- **Gems per exercise**: bronze, silver and gold follow the stars. A **diamond** needs 3 stars plus 70% Golden notes, so perfection is a bonus, never a gate. The results screen sets a "race your best" goal, such as "Can you make 7 golden notes?".
+- **Helper and challenge**: after two tries with no stars, the exercise quietly slows down or allows a little more tuning room. After 3 stars, challenges appear: faster, or no letter names.
+- **Treasure chests**: earned for finishing a lesson and for finishing today's practice plan. They hold balloons, ribbons and hats for the animals, and more Golden notes give better odds of rare ones. The treasures show on the "My treasures" shelf.
+- **Then vs Now**: every run is recorded on the device. The first take and the latest take are kept, so on a later day the child can hear how much they've improved.
+- Reward chimes are short, high and quiet, and scoring pauses while one plays. They can be turned off under "Reward sounds".
+
 ### Bow Coach
 
 The microphone can't see the bow, but where the bow touches the string and how much weight it uses change the sound in predictable ways. The Bow Coach (`src/audio/tone-analyzer.js`) measures the harmonics of each note you play and works out:

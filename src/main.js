@@ -92,6 +92,7 @@ let activeTab = 'workstation';
 const lessonsView = new LessonsView(document.getElementById('lessons-section'), {
   getCtx: () => engine.ctx,
   getLatencyMs: () => getSongSettings().latencyMs,
+  getInputStream: () => engine.inputs.get(primaryInputChannel())?.stream ?? null,
 });
 lessonsView.onPlayingChange = (playing) => {
   if (playing) { unlockAudio(); requestWakeLock(); } else releaseWakeLock();
