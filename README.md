@@ -51,6 +51,12 @@ While a child plays, the lesson reacts straight away:
 - **Helper and challenge**: after two tries with no stars, the exercise quietly slows down or allows a little more tuning room. After 3 stars, challenges appear: faster, or no letter names.
 - **Treasure chests**: earned for finishing a lesson and for finishing today's practice plan. They hold balloons, ribbons and hats for the animals, and more Golden notes give better odds of rare ones. The treasures show on the "My treasures" shelf.
 - **Then vs Now**: every run is recorded on the device. The first take and the latest take are kept, so on a later day the child can hear how much they've improved.
+- **The rewards teach too:**
+  - *Why not Golden?* After every Good or Great note, the message names the one thing that was missing, for example "For Golden: keep the bow in the sweet spot" or "it was a tiny bit high, slide your finger back a hair". The results screen shows a **Golden checklist** (note in the middle, clean sound, bow lane, steady bow speed, even bow zones) with how often each part was right, plus one tip for the weakest part.
+  - *Treasure riddles.* Every chest opens with a riddle that reviews a Music Card already collected. Cards that were missed or asked longest ago come back first, so this works as spaced review. A right answer adds 3 golden notes. A wrong answer gets "Good try! The answer is…" and the chest opens anyway.
+  - *Music Cards.* Every chest also holds a new card. There are 28 short, true facts about the violin, reading music, bowing, the science of sound, and famous violinists and makers. Each card has a 🔊 "Read to me" button for children who can't read yet. Cards are kept in an album on the "My treasures" shelf.
+  - *The string animals* introduce their string the first time they appear, for example "I'm Bruno! G is the lowest, thickest string."
+  - A full Golden Note jar (every 50 golden notes) also earns a chest.
 - Reward chimes are short, high and quiet, and scoring pauses while one plays. They can be turned off under "Reward sounds".
 
 ### Bow Coach

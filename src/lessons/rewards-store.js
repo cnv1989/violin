@@ -1,4 +1,5 @@
 import { todayKey } from './lesson-store.js';
+import { MUSIC_CARDS, findCard } from './music-cards.js';
 
 /**
  * Rewards that make practice feel like a game:
@@ -12,13 +13,15 @@ import { todayKey } from './lesson-store.js';
  */
 
 const KEY = 'vaw.lessons.rewards.v1';
+const fresh = () => ({ jar: 0, golden: {}, owned: [], equipped: {}, chests: {}, cards: [], quiz: {} });
+export const JAR_SIZE = 50; // a full jar of golden notes earns a chest
 
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { jar: 0, golden: {}, owned: [], equipped: {}, chests: {}, ...JSON.parse(raw) };
+    if (raw) return { ...fresh(), ...JSON.parse(raw) };
   } catch { /* ignore */ }
-  return { jar: 0, golden: {}, owned: [], equipped: {}, chests: {} };
+  return fresh();
 }
 let state = load();
 function save() {
@@ -117,6 +120,48 @@ export function claimChest(reason) {
 }
 
 export function resetRewards() {
-  state = { jar: 0, golden: {}, owned: [], equipped: {}, chests: {} };
+  state = fresh();
+  save();
+}
+
+// ───────────── Music Cards (learning in every chest) ─────────────
+
+export function ownedCards() { return state.cards.map(findCard).filter(Boolean); }
+
+/** Give the next card (one of the next three in teaching order), or null if all collected. */
+export function giveCard() {
+  const left = MUSIC_CARDS.filter(c => !state.cards.includes(c.id));
+  if (!left.length) return null;
+  const pickFrom = left.slice(0, 3);
+  const card = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+  state.cards.push(card.id);
+  save();
+  return card;
+}
+
+/**
+ * A riddle that reviews something already learned: a collected card that
+ * was missed before, or asked least recently. Before any card is collected,
+ * the first card (string names, taught in lesson 1) is used.
+ */
+export function pickRiddle() {
+  const owned = ownedCards();
+  if (!owned.length) return MUSIC_CARDS[0];
+  const score = (c) => {
+    const q = state.quiz[c.id];
+    if (!q) return -1e12;                   // never asked: ask soon
+    return (q.lastRight ? 0 : -1e11) + q.at; // missed last time, then oldest
+  };
+  return owned.slice().sort((a, b) => score(a) - score(b))[0];
+}
+
+export function recordRiddle(id, right) {
+  const q = state.quiz[id] || { asked: 0, right: 0 };
+  q.asked++;
+  if (right) q.right++;
+  q.lastRight = right;
+  q.at = Date.now();
+  state.quiz[id] = q;
+  if (right) state.jar += 3; // a correct answer adds 3 golden notes
   save();
 }

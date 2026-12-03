@@ -14,7 +14,7 @@ import { midiToFrequency, getNoteInfo } from '../audio/note-utils.js';
 import { PlayFx } from './play-fx.js';
 import { gemIcon, showChest, treasureShelf } from './rewards-ui.js';
 import {
-  jarCount, addGolden, bestGolden, recordGolden, gemFor, GEM_LABEL, DIAMOND_GOLDEN, claimChest, resetRewards,
+  jarCount, addGolden, bestGolden, recordGolden, gemFor, GEM_LABEL, DIAMOND_GOLDEN, claimChest, resetRewards, JAR_SIZE,
 } from '../lessons/rewards-store.js';
 import { TakeRecorder, saveTake, getTake } from '../lessons/recordings.js';
 
@@ -1122,7 +1122,9 @@ export class LessonsView {
       item.result = run.missed || late ? 'late' : 'clean';
       item.tier = this._tierFor(item, run.window.map(w => w.cents), { longNote: holdMs >= 800 });
       this.msgEl.className = 'ls-msg good';
-      this.msgEl.textContent = item.result === 'clean' ? TIER_MSG[item.tier] : 'Got it. Try to find it faster next time.';
+      this.msgEl.textContent = item.result !== 'clean'
+        ? 'Got it. Try to find it faster next time.'
+        : item.tier === 'golden' ? TIER_MSG.golden : `${item.tier === 'great' ? 'Great!' : 'Good!'} ${this._goldenTip(item) ?? ''}`;
       this._onNoteTier(item, true);
       this._colorChip(run.idx);
       this._advanceHold();
@@ -1143,30 +1145,61 @@ export class LessonsView {
    * Helpers (extra tuning room) don't count towards Great / Golden.
    */
   _tierFor(item, cents, { longNote = false, inTuneShare = 1 } = {}) {
+    item.checks = null;
     if (item.result === 'miss') return 'miss';
     if (item.result !== 'clean') return 'late';
     const ex = this.exercise;
     const tol = this._tolerance() - this._assistFor().tolAdd;
     if (!cents.length) return 'good';
-    const dev = ex.check === 'vibrato' ? Math.abs(mean(cents)) : mean(cents.map(Math.abs));
+    const avg = mean(cents);
+    const dev = ex.check === 'vibrato' ? Math.abs(avg) : mean(cents.map(Math.abs));
     const tone = item.tone || [];
-    let clean = 1;
-    let lane = 1;
-    let steady = 1;
+    let clean = null;
+    let lane = null;
+    let steady = null;
     if (!['double', 'harmonic'].includes(ex.check) && tone.length >= 3) {
       clean = tone.filter(t => t.q === 'clean').length / tone.length;
       const target = ex.check === 'tone' ? ex.lane : 'sweet';
       lane = tone.filter(t => t.lane === target).length / tone.length;
       if (longNote) {
-        const tail = tone.slice(-Math.max(2, Math.floor(tone.length / 3))).map(t => t.st).sort((a, b) => a - b);
+        const tail = tone.slice(-Math.max(2, Math.floor(tone.length / 3))).map(t => t.st).sort((x, y) => x - y);
         steady = tail[Math.floor(tail.length / 2)];
       }
     }
-    const great = dev <= tol * 0.6 && clean >= 0.6 && inTuneShare >= 0.6;
+    // The Golden checklist for this note (null = not measured for this note)
+    item.checks = {
+      pitch: dev <= tol * 0.45 && inTuneShare >= 0.75,
+      clean: clean == null ? null : clean >= 0.75,
+      lane: lane == null ? null : lane >= 0.6,
+      steady: steady == null ? null : steady >= 0.55,
+      even: item.stroke ? item.stroke.even && item.stroke.spread <= 5 : null,
+    };
+    item.sharp = avg > 0;
+    const great = dev <= tol * 0.6 && (clean ?? 1) >= 0.6 && inTuneShare >= 0.6;
     if (!great) return 'good';
-    let golden = dev <= tol * 0.45 && clean >= 0.75 && lane >= 0.6 && steady >= 0.55 && inTuneShare >= 0.75;
-    if (item.stroke) golden = golden && item.stroke.even && item.stroke.spread <= 5;
+    const golden = Object.values(item.checks).every(v => v !== false);
     return golden ? 'golden' : 'great';
+  }
+
+  /** What would have made this note Golden: one short, teachable tip. */
+  _goldenTip(item) {
+    const c = item.checks;
+    if (!c) return null;
+    const ex = this.exercise;
+    if (c.pitch === false) {
+      return item.note.finger === 0
+        ? `For Golden: the open string is a little ${item.sharp ? 'high' : 'low'}. Ask a grown-up to check the tuning.`
+        : `For Golden: centre the note. It was a tiny bit ${item.sharp ? 'high, so slide your finger back a hair' : 'low, so slide your finger up a hair'}.`;
+    }
+    if (c.clean === false) return 'For Golden: make the sound cleaner. Let the arm’s weight sink in and keep the bow moving.';
+    if (c.lane === false) {
+      return ex.check === 'tone' && ex.lane !== 'sweet'
+        ? `For Golden: keep the bow ${({ tasto: 'over the fingerboard', bridge: 'close to the bridge' })[ex.lane]} the whole time.`
+        : 'For Golden: keep the bow in the sweet spot, halfway between the bridge and the fingerboard.';
+    }
+    if (c.steady === false) return 'For Golden: keep the bow speed the same, so the sound doesn’t get louder or softer.';
+    if (c.even === false) return 'For Golden: use the same amount of bow in every zone.';
+    return null;
   }
 
   /** Celebrate a finished note (and fill the Golden Note jar). */
@@ -1177,6 +1210,7 @@ export class LessonsView {
       addGolden(1);
       this._sessionGolden++;
       this.fx.setJar(jarCount(), true);
+      if (jarCount() % JAR_SIZE === 0) this._jarFull = jarCount();
     }
     // Don't let our own chime be heard as the next note
     if (hold && sec > 0) this._demoUntil = performance.now() + sec * 1000 + 80;
@@ -1307,7 +1341,7 @@ export class LessonsView {
       if (!it.note.rest) {
         const frac = it.frames ? it.inTune / it.frames : 0;
         it.tier = this._tierFor(it, it.cents, { longNote: it.end - it.start >= 1, inTuneShare: frac });
-        if (it.result === 'clean' && !bowZones) this.msgEl.textContent = TIER_MSG[it.tier];
+        if (it.result === 'clean' && !bowZones) this.msgEl.textContent = it.tier === 'golden' ? TIER_MSG.golden : (this._goldenTip(it) ?? TIER_MSG[it.tier]);
         this._onNoteTier(it, false);
       }
       run.scored = k + 1;
@@ -1400,6 +1434,8 @@ export class LessonsView {
       tiers.appendChild(c);
     }
     box.appendChild(tiers);
+    const checklist = this._goldenChecklist(scored);
+    if (checklist) box.appendChild(checklist);
     if (this.fx.bestCombo >= 3) box.appendChild(el('div', 'ls-result-line', `Best streak: ${this.fx.bestCombo} notes in a row`));
 
     // Race your best
@@ -1446,6 +1482,8 @@ export class LessonsView {
     const chests = [];
     if (!wasComplete && nowComplete && claimChest(`lesson:${lessonId}`)) chests.push('You finished a whole lesson!');
     if (planDone && todayPlan().every(it => it.done) && claimChest('plan')) chests.push('You finished today’s practice!');
+    if (this._jarFull && claimChest(`jar:${this._jarFull}`)) chests.push('Your Golden Note jar is full!');
+    this._jarFull = null;
     if (chests.length) {
       const cb = el('button', 'ls-btn chest', chests.length > 1 ? `🎁 Open your ${chests.length} treasure chests!` : '🎁 Open your treasure chest!');
       cb.addEventListener('click', async () => {
@@ -1508,6 +1546,53 @@ export class LessonsView {
     r.classList.remove('hidden');
     this.msgEl.className = 'ls-msg';
     this.msgEl.textContent = 'Finished. Press Start to go again.';
+  }
+
+  /**
+   * "What makes a Golden note": how often each part was right this run,
+   * so the reward teaches which skill to work on next.
+   */
+  _goldenChecklist(scored) {
+    const withChecks = scored.filter(it => it.checks);
+    if (withChecks.length < 3) return null;
+    const ex = this.exercise;
+    const laneName = ex.check === 'tone' && ex.lane !== 'sweet'
+      ? ({ tasto: 'Bow over the fingerboard', bridge: 'Bow near the bridge' })[ex.lane]
+      : 'Bow in the sweet spot';
+    const rows = [
+      ['pitch', '🎯', 'Note right in the middle'],
+      ['clean', '✨', 'Clean, ringing sound'],
+      ['lane', '🛣️', laneName],
+      ['steady', '〰️', 'Steady bow speed'],
+      ['even', '🚂', 'Same sound in every bow zone'],
+    ];
+    const box = el('div', 'ls-gold');
+    box.appendChild(el('div', 'ls-gold-title', 'What makes a Golden note?'));
+    let worst = null;
+    for (const [k, icon, name] of rows) {
+      const vals = withChecks.map(it => it.checks[k]).filter(v => v != null);
+      if (!vals.length) continue;
+      const pct = vals.filter(Boolean).length / vals.length;
+      if (!worst || pct < worst.pct) worst = { k, pct };
+      const row = el('div', `ls-gold-row ${pct >= 0.7 ? 'ok' : ''}`);
+      const bar = el('div', 'ls-gold-bar');
+      const fill = el('div', 'ls-gold-fill');
+      fill.style.width = `${Math.round(pct * 100)}%`;
+      bar.appendChild(fill);
+      row.append(el('span', 'ls-gold-i', icon), el('span', 'ls-gold-n', name), bar, el('span', 'ls-gold-v', pct >= 0.7 ? '✓' : `${Math.round(pct * 100)}%`));
+      box.appendChild(row);
+    }
+    if (worst && worst.pct < 0.7) {
+      const tips = {
+        pitch: 'Next time: listen closely and slide your finger until the note rings right in the middle.',
+        clean: 'Next time: let your arm’s weight sink into the string, and never stop the bow.',
+        lane: ex.check === 'tone' && ex.lane !== 'sweet' ? `Next time: keep watching the bow; try to stay ${({ tasto: 'over the fingerboard', bridge: 'near the bridge' })[ex.lane]}.` : 'Next time: keep the bow halfway between the bridge and the fingerboard, like driving in the middle of the road.',
+        steady: 'Next time: move the bow at the same speed from start to end, like a slow train.',
+        even: 'Next time: count out loud and move one zone per count.',
+      };
+      box.appendChild(el('div', 'ls-gold-tip', tips[worst.k]));
+    } else if (worst) box.appendChild(el('div', 'ls-gold-tip good', 'Every part of Golden is looking great!'));
+    return box;
   }
 
   /** Save this take and offer "Then vs Now" when there's an older one. */

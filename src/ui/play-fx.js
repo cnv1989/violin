@@ -30,10 +30,10 @@ const INK = '#2B2140';
 /** Bright balloon colours per string (G, D, A, E), matching the animals. */
 const BALLOON = ['#ff8a3d', '#4d9de0', '#ffc23d', '#ff6a8e'];
 export const ANIMALS = [
-  { name: 'Bruno the Bear', short: 'Bruno', kind: 'bear', body: '#c98b5a', belly: '#f1d2b0' },
-  { name: 'Dot the Dog', short: 'Dot', kind: 'dog', body: '#8fb6e8', belly: '#e3eefc' },
-  { name: 'Ava the Cat', short: 'Ava', kind: 'cat', body: '#f2c84b', belly: '#fff1c4' },
-  { name: 'Eli the Bird', short: 'Eli', kind: 'bird', body: '#ff8a8a', belly: '#ffe0e0' },
+  { name: 'Bruno the Bear', short: 'Bruno', intro: 'I’m Bruno! G is the lowest, thickest string.', kind: 'bear', body: '#c98b5a', belly: '#f1d2b0' },
+  { name: 'Dot the Dog', short: 'Dot', intro: 'I’m Dot! D is the second string, next to G.', kind: 'dog', body: '#8fb6e8', belly: '#e3eefc' },
+  { name: 'Ava the Cat', short: 'Ava', intro: 'I’m Ava! A is the string we tune first.', kind: 'cat', body: '#f2c84b', belly: '#fff1c4' },
+  { name: 'Eli the Bird', short: 'Eli', intro: 'I’m Eli! E is the highest, thinnest string.', kind: 'bird', body: '#ff8a8a', belly: '#ffe0e0' },
 ];
 
 const CHEERS = {
@@ -236,6 +236,12 @@ export class PlayFx {
     this.nameEl.textContent = a.short;
     this.nameEl.style.color = STRING_COLORS[i];
     if (!equipped('balloon')) this.balloonShape.setAttribute('fill', BALLOON[i]);
+    // Each animal introduces its string the first time it appears
+    this._met ??= new Set();
+    if (!this._met.has(i)) {
+      this._met.add(i);
+      this.say(a.intro, 2800);
+    }
   }
 
   applyTreasures() {
