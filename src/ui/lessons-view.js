@@ -1,0 +1,1049 @@
+import { LEVELS, ALL_LESSONS } from '../lessons/curriculum.js';
+import { parseNotes, assignFingering, noteLabel, VIOLIN_STRINGS } from '../lessons/notation.js';
+import {
+  getExercise, recordRun, lessonStars, isLessonComplete, isLessonUnlocked, nextLesson,
+  levelProgress, overallProgress, getLessonSettings, saveLessonSettings, resetLessonProgress,
+} from '../lessons/lesson-store.js';
+import { SongSynth } from '../audio/song-synth.js';
+import { midiToFrequency, getNoteInfo } from '../audio/note-utils.js';
+
+/**
+ * Lessons tab: a graded violin course (Beginner → Master).
+ * Browser: levels and lesson cards with stars and locks.
+ * Player: one lesson at a time; each exercise is practised with live pitch
+ * detection, either "wait for me" (hold each note in tune) or in tempo
+ * with a metronome. Results give 0–3 stars and unlock the next lesson.
+ */
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+const ORD = ['open', '1st', '2nd', '3rd', '4th'];
+const POS_NAME = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'} position`;
+const STAR_THRESHOLDS = [0.6, 0.8, 0.95];
+
+function starsFor(acc) {
+  return STAR_THRESHOLDS.filter(t => acc >= t - 1e-9).length;
+}
+
+function starText(n, max = 3) {
+  return '★'.repeat(n) + '☆'.repeat(Math.max(0, max - n));
+}
+
+function label(note) {
+  if (note.rest) return 'Rest';
+  return note.midis.map(m => noteLabel(m, note.flat)).join(' + ');
+}
+
+function describe(note, check) {
+  if (note.rest) return 'Rest';
+  const s = VIOLIN_STRINGS[note.string].name;
+  if (check === 'harmonic' && note.offset === 12) return `Harmonic on the ${s} string: touch lightly at the midpoint`;
+  if (note.finger === 0) return `Open ${s} string`;
+  return `${s} string · ${ORD[note.finger]} finger · ${POS_NAME(note.position)}`;
+}
+
+// ───────────────────────── Fingerboard diagram ─────────────────────────
+
+const FB_W = 150;
+const FB_TOP = 36;
+const FB_LEN = 330;
+const FB_BOTTOM = 300;
+const stringX = (s) => 30 + s * 30;
+const semiY = (s) => FB_TOP + FB_LEN * (1 - Math.pow(2, -s / 12));
+
+class MiniFingerboard {
+  constructor(parent) {
+    const ns = 'http://www.w3.org/2000/svg';
+    this.ns = ns;
+    this.svg = document.createElementNS(ns, 'svg');
+    this.svg.setAttribute('viewBox', `0 0 ${FB_W} ${FB_BOTTOM + 4}`);
+    this.svg.classList.add('ls-fb');
+    const board = this._add('path', { d: `M18 ${FB_TOP} L132 ${FB_TOP} L138 ${FB_BOTTOM} L12 ${FB_BOTTOM} Z`, class: 'ls-fb-board' });
+    void board;
+    // Position guide lines (1st, 3rd, 5th, 7th)
+    for (const [semi, name] of [[2, 'I'], [5, 'III'], [8, 'V'], [12, 'VII']]) {
+      const y = semiY(semi);
+      this._add('line', { x1: 16, x2: 134, y1: y, y2: y, class: 'ls-fb-pos' });
+      const t = this._add('text', { x: 4, y: y + 3, class: 'ls-fb-posname' });
+      t.textContent = name;
+    }
+    this._add('line', { x1: 16, x2: 134, y1: FB_TOP, y2: FB_TOP, class: 'ls-fb-nut' });
+    VIOLIN_STRINGS.forEach((str, i) => {
+      this._add('line', { x1: stringX(i), x2: stringX(i), y1: FB_TOP, y2: FB_BOTTOM, class: 'ls-fb-string', 'stroke-width': 2.4 - i * 0.45 });
+      const t = this._add('text', { x: stringX(i), y: 12, class: 'ls-fb-strname' });
+      t.textContent = str.name;
+    });
+    this.targetG = this._add('g', {});
+    this.ghost = this._add('circle', { r: 7, class: 'ls-fb-ghost', cx: -50, cy: -50 });
+    parent.appendChild(this.svg);
+  }
+
+  _add(tag, attrs) {
+    const n = document.createElementNS(this.ns, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    this.svg.appendChild(n);
+    return n;
+  }
+
+  _dotY(offset) {
+    return offset === 0 ? FB_TOP - 11 : (semiY(offset - 1) + semiY(offset)) / 2;
+  }
+
+  setTarget(note, check) {
+    this.targetG.innerHTML = '';
+    this._target = note && !note.rest ? note : null;
+    if (!this._target) return;
+    const x = stringX(note.string);
+    const harmonic = check === 'harmonic' && note.offset === 12;
+    const y = harmonic ? semiY(12) : this._dotY(note.offset);
+    const c = document.createElementNS(this.ns, 'circle');
+    c.setAttribute('cx', x);
+    c.setAttribute('cy', y);
+    c.setAttribute('r', 10);
+    c.setAttribute('class', note.finger === 0 ? 'ls-fb-target open' : harmonic ? 'ls-fb-target harmonic' : 'ls-fb-target');
+    const t = document.createElementNS(this.ns, 'text');
+    t.setAttribute('x', x);
+    t.setAttribute('y', y + 4);
+    t.setAttribute('class', 'ls-fb-finger');
+    t.textContent = harmonic ? '◦' : String(note.finger);
+    this.targetG.append(c, t);
+    // Second note of a double stop
+    if (note.midis.length > 1) {
+      const hi = Math.max(...note.midis);
+      for (let s = note.string + 1; s < 4; s++) {
+        const off = hi - VIOLIN_STRINGS[s].midi;
+        if (off >= 0 && off <= 24) {
+          const c2 = c.cloneNode();
+          c2.setAttribute('cx', stringX(s));
+          c2.setAttribute('cy', this._dotY(off));
+          c2.setAttribute('class', off === 0 ? 'ls-fb-target open' : 'ls-fb-target');
+          this.targetG.appendChild(c2);
+          break;
+        }
+      }
+    }
+  }
+
+  /** Show where the detected pitch lands on the target's string. */
+  setDetected(freq, inTune) {
+    const n = this._target;
+    if (!n || !freq) { this.ghost.setAttribute('cx', -50); return; }
+    const off = 12 * Math.log2(freq / midiToFrequency(VIOLIN_STRINGS[n.string].midi));
+    if (off < -0.6 || off > 25) { this.ghost.setAttribute('cx', -50); return; }
+    const y = off <= 0.5 ? FB_TOP - 11 : FB_TOP + FB_LEN * (1 - Math.pow(2, -(off - 0.5) / 12));
+    this.ghost.setAttribute('cx', stringX(n.string));
+    this.ghost.setAttribute('cy', y);
+    this.ghost.setAttribute('class', inTune ? 'ls-fb-ghost good' : 'ls-fb-ghost');
+  }
+}
+
+// ───────────────────────────── Main view ─────────────────────────────
+
+export class LessonsView {
+  /**
+   * @param {HTMLElement} container
+   * @param {{ getCtx: () => AudioContext|null, getLatencyMs?: () => number }} deps
+   */
+  constructor(container, deps) {
+    this.container = container;
+    this.deps = deps;
+    this.settings = getLessonSettings();
+    this.onPlayingChange = null; // (playing: boolean) => void
+
+    this.root = el('div', 'ls-root');
+    this.browserEl = el('div', 'ls-browser');
+    this.playerEl = el('div', 'ls-player hidden');
+    this.root.append(this.browserEl, this.playerEl);
+    container.appendChild(this.root);
+
+    this._run = null;      // active practice run
+    this._synth = null;
+    this._drone = null;
+    this._demoUntil = 0;
+    this._renderBrowser();
+  }
+
+  /** True while an exercise is being practised (pitch detection needed every frame). */
+  get active() {
+    return !!this._run && this._run.state !== 'done';
+  }
+
+  get listening() {
+    return !this.playerEl.classList.contains('hidden');
+  }
+
+  // ───────────── Browser ─────────────
+
+  _renderBrowser() {
+    const b = this.browserEl;
+    b.innerHTML = '';
+
+    const top = el('div', 'ls-top');
+    const titleBox = el('div', 'ls-top-title');
+    titleBox.append(el('div', 'ls-eyebrow', 'Violin Lessons'), el('h2', 'ls-h2', 'From open strings to mastery'));
+    const ov = overallProgress();
+    const stats = el('div', 'ls-stats');
+    stats.append(
+      this._stat(`${ov.done}/${ov.total}`, 'lessons'),
+      this._stat(`${ov.stars}/${ov.maxStars}`, 'stars'),
+    );
+    const actions = el('div', 'ls-top-actions');
+    const next = nextLesson();
+    const cont = el('button', 'ls-btn primary', ov.done === 0 ? 'Start first lesson' : 'Continue');
+    cont.disabled = !next;
+    cont.addEventListener('click', () => next && this.openLesson(next.lesson.id));
+    const unlock = el('label', 'ls-check');
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.checked = this.settings.unlockAll;
+    cb.addEventListener('change', () => {
+      this.settings.unlockAll = cb.checked;
+      saveLessonSettings(this.settings);
+      this._renderBrowser();
+    });
+    unlock.append(cb, document.createTextNode(' Unlock all lessons'));
+    actions.append(cont, unlock);
+    top.append(titleBox, stats, actions);
+    b.appendChild(top);
+
+    LEVELS.forEach((level, li) => {
+      const sec = el('section', 'ls-level');
+      const head = el('div', 'ls-level-head');
+      const lp = levelProgress(level);
+      const h = el('div', 'ls-level-title');
+      h.append(el('span', 'ls-level-num', `Level ${li + 1}`), el('span', 'ls-level-name', level.title));
+      const sub = el('div', 'ls-level-sub', `${level.subtitle} · intonation target ±${level.tolerance}¢`);
+      const bar = el('div', 'ls-bar');
+      const fill = el('div', 'ls-bar-fill');
+      fill.style.width = `${(lp.done / lp.total) * 100}%`;
+      bar.appendChild(fill);
+      const count = el('div', 'ls-level-count', `${lp.done}/${lp.total}`);
+      head.append(h, sub, bar, count);
+      sec.appendChild(head);
+
+      const grid = el('div', 'ls-grid');
+      level.lessons.forEach((lesson) => {
+        const idx = ALL_LESSONS.findIndex(x => x.lesson.id === lesson.id);
+        const unlocked = isLessonUnlocked(lesson.id);
+        const done = isLessonComplete(lesson);
+        const card = el('button', `ls-card${done ? ' done' : ''}${unlocked ? '' : ' locked'}${next?.lesson.id === lesson.id ? ' current' : ''}`);
+        card.disabled = !unlocked;
+        const st = lessonStars(lesson);
+        const cardTop = el('div', 'ls-card-top');
+        cardTop.append(el('span', 'ls-card-num', String(idx + 1)), el('span', 'ls-card-stars', unlocked ? starText(Math.round((st.got / st.max) * 3)) : '🔒'));
+        card.append(
+          cardTop,
+          el('div', 'ls-card-title', lesson.title),
+          el('div', 'ls-card-sum', lesson.summary),
+          el('div', 'ls-card-meta', `${lesson.exercises.length} exercises · ${st.got}/${st.max} ★`),
+        );
+        card.addEventListener('click', () => this.openLesson(lesson.id));
+        grid.appendChild(card);
+      });
+      sec.appendChild(grid);
+      b.appendChild(sec);
+    });
+
+    const foot = el('div', 'ls-foot');
+    const reset = el('button', 'ls-btn ghost', 'Reset lesson progress');
+    reset.addEventListener('click', () => {
+      if (confirm('Erase all lesson stars and progress?')) {
+        resetLessonProgress();
+        this._renderBrowser();
+      }
+    });
+    foot.append(el('p', 'ls-foot-text', 'Tip: tune your violin in the Workstation tab before each session. Pitch detection works best in a quiet room with the microphone close to the violin.'), reset);
+    b.appendChild(foot);
+  }
+
+  _stat(value, name) {
+    const s = el('div', 'ls-stat');
+    s.append(el('div', 'ls-stat-v', value), el('div', 'ls-stat-n', name));
+    return s;
+  }
+
+  // ───────────── Lesson player ─────────────
+
+  openLesson(lessonId, exIndex = null) {
+    const entry = ALL_LESSONS.find(x => x.lesson.id === lessonId);
+    if (!entry) return;
+    this._stopRun();
+    this.level = entry.level;
+    this.lesson = entry.lesson;
+    this.lessonIndex = ALL_LESSONS.indexOf(entry);
+    if (exIndex == null) {
+      exIndex = entry.lesson.exercises.findIndex((_, i) => getExercise(lessonId, i).stars < 1);
+      if (exIndex < 0) exIndex = 0;
+    }
+    this.browserEl.classList.add('hidden');
+    this.playerEl.classList.remove('hidden');
+    this._buildPlayer();
+    this.selectExercise(exIndex);
+    window.scrollTo({ top: 0 });
+  }
+
+  closeLesson() {
+    this._stopRun();
+    this._stopDrone();
+    this._synth?.stopAll();
+    this.playerEl.classList.add('hidden');
+    this.browserEl.classList.remove('hidden');
+    this._renderBrowser();
+  }
+
+  _buildPlayer() {
+    const p = this.playerEl;
+    p.innerHTML = '';
+    const lesson = this.lesson;
+
+    const head = el('div', 'ls-phead');
+    const back = el('button', 'ls-btn ghost', '‹ All lessons');
+    back.addEventListener('click', () => this.closeLesson());
+    const titles = el('div', 'ls-ptitles');
+    titles.append(
+      el('div', 'ls-eyebrow', `Level ${LEVELS.indexOf(this.level) + 1} · ${this.level.title} · Lesson ${this.lessonIndex + 1}`),
+      el('h2', 'ls-h2', lesson.title),
+      el('p', 'ls-psum', lesson.summary),
+    );
+    head.append(back, titles);
+    p.appendChild(head);
+
+    if (lesson.tips?.length) {
+      const tips = el('details', 'ls-tips');
+      tips.open = true;
+      tips.appendChild(el('summary', null, 'Teacher’s tips'));
+      const ul = el('ul');
+      for (const t of lesson.tips) ul.appendChild(el('li', null, t));
+      tips.appendChild(ul);
+      p.appendChild(tips);
+    }
+
+    this.exTabs = el('div', 'ls-extabs');
+    p.appendChild(this.exTabs);
+
+    const main = el('div', 'ls-main');
+    // Left: target + meter + strip
+    const stage = el('div', 'ls-stage');
+    this.exTitle = el('div', 'ls-extitle');
+    this.exInfo = el('div', 'ls-exinfo');
+    const card = el('div', 'ls-target');
+    this.repEl = el('div', 'ls-rep');
+    this.noteEl = el('div', 'ls-note', '–');
+    this.descEl = el('div', 'ls-desc', '');
+    this.msgEl = el('div', 'ls-msg', 'Press Start, then play the note shown.');
+    this.holdBar = el('div', 'ls-hold');
+    this.holdFill = el('div', 'ls-hold-fill');
+    this.holdBar.appendChild(this.holdFill);
+    card.append(this.repEl, this.noteEl, this.descEl, this.holdBar, this.msgEl);
+
+    // Tuning meter
+    const meter = el('div', 'ls-meter');
+    this.meterZone = el('div', 'ls-meter-zone');
+    this.meterNeedle = el('div', 'ls-meter-needle');
+    const ticks = el('div', 'ls-meter-ticks');
+    ticks.append(el('span', null, '♭ flat'), el('span', null, 'in tune'), el('span', null, 'sharp ♯'));
+    meter.append(this.meterZone, el('div', 'ls-meter-center'), this.meterNeedle);
+    this.detEl = el('div', 'ls-detected', 'Listening…');
+
+    this.strip = el('div', 'ls-strip');
+
+    stage.append(this.exTitle, this.exInfo, card, meter, ticks, this.detEl, this.strip);
+
+    // Right: fingerboard + controls
+    const side = el('div', 'ls-side');
+    this.fb = new MiniFingerboard(side);
+
+    const ctl = el('div', 'ls-controls');
+    this.btnStart = el('button', 'ls-btn primary big', 'Start');
+    this.btnStart.addEventListener('click', () => this._toggleRun());
+    this.btnListen = el('button', 'ls-btn', '▶ Listen');
+    this.btnListen.addEventListener('click', () => this._listen());
+    this.btnTone = el('button', 'ls-btn', '♪ Play note');
+    this.btnTone.addEventListener('click', () => this._playCurrentNote());
+    this.btnSkip = el('button', 'ls-btn', 'Skip note');
+    this.btnSkip.addEventListener('click', () => this._skipNote());
+    const row = el('div', 'ls-ctl-row');
+    row.append(this.btnListen, this.btnTone, this.btnSkip);
+
+    const opts = el('div', 'ls-opts');
+    this.waitCb = this._checkbox(opts, 'Wait for me (no tempo)', this.settings.waitMode, (v) => {
+      this.settings.waitMode = v;
+      this._persist();
+      this._prepareExercise();
+    });
+    this._checkbox(opts, 'Drone on the key note', this.settings.drone, (v) => {
+      this.settings.drone = v;
+      this._persist();
+      if (v) this._startDrone(); else this._stopDrone();
+    });
+    this._checkbox(opts, 'Metronome click', this.settings.click, (v) => {
+      this.settings.click = v;
+      this._persist();
+    });
+    const tempo = el('label', 'ls-range');
+    this.tempoVal = el('span', 'ls-range-v');
+    const tr = el('input');
+    tr.type = 'range';
+    tr.min = 50; tr.max = 150; tr.step = 5;
+    tr.value = this.settings.tempoPct;
+    tr.addEventListener('input', () => {
+      this.settings.tempoPct = Number(tr.value);
+      this._persist();
+      this._updateTempoLabel();
+    });
+    tempo.append(el('span', null, 'Tempo'), tr, this.tempoVal);
+    opts.appendChild(tempo);
+    const vol = el('label', 'ls-range');
+    const vr = el('input');
+    vr.type = 'range';
+    vr.min = 0; vr.max = 1; vr.step = 0.05;
+    vr.value = this.settings.volume;
+    vr.addEventListener('input', () => {
+      this.settings.volume = Number(vr.value);
+      this._persist();
+      this._applyVolume();
+    });
+    vol.append(el('span', null, 'Volume'), vr, el('span', 'ls-range-v', ''));
+    opts.appendChild(vol);
+
+    ctl.append(this.btnStart, row, opts);
+    side.appendChild(ctl);
+
+    main.append(stage, side);
+    p.appendChild(main);
+
+    // Results overlay
+    this.resultEl = el('div', 'ls-result hidden');
+    p.appendChild(this.resultEl);
+  }
+
+  _checkbox(parent, text, checked, onChange) {
+    const l = el('label', 'ls-check');
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.checked = checked;
+    cb.addEventListener('change', () => onChange(cb.checked));
+    l.append(cb, document.createTextNode(` ${text}`));
+    parent.appendChild(l);
+    return cb;
+  }
+
+  _persist() { saveLessonSettings(this.settings); }
+
+  _renderExTabs() {
+    this.exTabs.innerHTML = '';
+    this.lesson.exercises.forEach((ex, i) => {
+      const rec = getExercise(this.lesson.id, i);
+      const b = el('button', `ls-extab${i === this.exIndex ? ' active' : ''}${rec.stars ? ' done' : ''}`);
+      b.append(el('span', 'ls-extab-n', `${i + 1}. ${ex.title}`), el('span', 'ls-extab-s', starText(rec.stars)));
+      b.addEventListener('click', () => this.selectExercise(i));
+      this.exTabs.appendChild(b);
+    });
+  }
+
+  selectExercise(i) {
+    this._stopRun();
+    this.exIndex = i;
+    this.exercise = this.lesson.exercises[i];
+    this._renderExTabs();
+    this._prepareExercise();
+  }
+
+  _tolerance() {
+    return this.exercise.tol ?? this.level.tolerance;
+  }
+
+  _mode() {
+    return this.exercise.mode === 'tempo' && !this.settings.waitMode ? 'tempo' : 'hold';
+  }
+
+  _bpm() {
+    return (this.exercise.bpm || 60) * this.settings.tempoPct / 100;
+  }
+
+  _updateTempoLabel() {
+    if (!this.tempoVal) return;
+    const bpm = Math.round(this._bpm());
+    this.tempoVal.textContent = `${this.settings.tempoPct}% · ♩=${bpm}`;
+  }
+
+  _prepareExercise() {
+    this._stopRun();
+    const ex = this.exercise;
+    this.notes = assignFingering(parseNotes(ex.notes, ex.beats ?? 1), ex);
+    const rec = getExercise(this.lesson.id, this.exIndex);
+    this.exTitle.textContent = ex.title;
+    const mode = this._mode();
+    const parts = [
+      mode === 'tempo' ? `In tempo · ♩=${ex.bpm}` : 'Wait mode: hold each note in tune',
+      `${ex.reps} × through`,
+      `±${this._tolerance()}¢`,
+    ];
+    if (ex.check === 'vibrato') parts.push('vibrato required');
+    if (ex.check === 'double') parts.push('double stops');
+    if (rec.plays) parts.push(`best ${Math.round(rec.best * 100)}%`);
+    this.exInfo.textContent = parts.join(' · ');
+    this._updateTempoLabel();
+    this.btnSkip.classList.toggle('hidden', mode === 'tempo');
+
+    // Build the run sequence (notes × reps)
+    this.seq = [];
+    for (let r = 0; r < ex.reps; r++) {
+      this.notes.forEach((note, ni) => {
+        if (mode === 'hold' && note.rest) return;
+        this.seq.push({ note, rep: r, ni, result: null });
+      });
+    }
+    this._renderStrip(0);
+    const first = this.seq[0]?.note;
+    this._showTarget(first, 0);
+    this.msgEl.textContent = mode === 'tempo'
+      ? 'Press Start. You get a one-bar count-in, then play along with the click.'
+      : 'Press Start, then play each note. Hold it in tune until the bar fills.';
+    this.msgEl.className = 'ls-msg';
+    this.holdFill.style.width = '0%';
+    this.btnStart.textContent = 'Start';
+    this.resultEl.classList.add('hidden');
+    if (this.settings.drone) this._startDrone();
+  }
+
+  _renderStrip(seqIdx) {
+    const cur = this.seq[seqIdx];
+    const rep = cur ? cur.rep : 0;
+    this.strip.innerHTML = '';
+    this._chips = [];
+    this.seq.forEach((item, i) => {
+      if (item.rep !== rep) return;
+      const c = el('span', 'ls-chip', item.note.rest ? '𝄽' : item.note.midis.map(m => noteLabel(m, item.note.flat).replace(/\d$/, '')).join('+'));
+      if (!item.note.rest && item.note.finger != null) {
+        const f = el('sub', null, item.note.finger === 0 ? '0' : String(item.note.finger));
+        c.appendChild(f);
+      }
+      if (item.result === 'clean') c.classList.add('good');
+      else if (item.result === 'late') c.classList.add('ok');
+      else if (item.result === 'miss') c.classList.add('bad');
+      if (i === seqIdx) c.classList.add('current');
+      c.dataset.idx = i;
+      this.strip.appendChild(c);
+      this._chips[i] = c;
+    });
+    this._chipRep = rep;
+    const curChip = this._chips[seqIdx];
+    if (curChip) curChip.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }
+
+  /** Move the "current" highlight (re-rendering the strip when a new rep starts). */
+  _setCurrentChip(i) {
+    const item = this.seq[i];
+    if (!item) return;
+    if (item.rep !== this._chipRep) { this._renderStrip(i); return; }
+    for (const c of this.strip.querySelectorAll('.current')) c.classList.remove('current');
+    const c = this._chips[i];
+    if (c) {
+      c.classList.add('current');
+      c.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    }
+  }
+
+  /** Colour a chip by its result. */
+  _colorChip(i) {
+    const item = this.seq[i];
+    const c = this._chips[i];
+    if (!item?.result || !c || item.rep !== this._chipRep) return;
+    c.classList.add(item.result === 'clean' ? 'good' : item.result === 'late' ? 'ok' : 'bad');
+  }
+
+  _showTarget(note, seqIdx) {
+    const item = this.seq[seqIdx];
+    this.repEl.textContent = item ? `Rep ${item.rep + 1} of ${this.exercise.reps} · note ${item.ni + 1} of ${this.notes.length}` : '';
+    this.noteEl.textContent = note ? label(note) : '–';
+    this.descEl.textContent = note ? describe(note, this.exercise.check) : '';
+    this.fb.setTarget(note, this.exercise.check);
+    const tol = this._tolerance();
+    this.meterZone.style.left = `${50 - tol}%`;
+    this.meterZone.style.width = `${tol * 2}%`;
+  }
+
+  // ───────────── Audio helpers ─────────────
+
+  _getSynth() {
+    const ctx = this.deps.getCtx();
+    if (!ctx) return null;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (!this._synth || this._synth.ctx !== ctx) {
+      this._synth?.dispose();
+      this._synth = new SongSynth(ctx);
+    }
+    this._applyVolume();
+    return this._synth;
+  }
+
+  _applyVolume() {
+    const v = this.settings.volume;
+    this._synth?.setVolumes({ guide: v, click: v, backing: v });
+    if (this._drone) this._drone.gain.gain.setTargetAtTime(0.09 * v, this._drone.ctx.currentTime, 0.1);
+  }
+
+  _listen() {
+    const synth = this._getSynth();
+    if (!synth) return;
+    if (this.active) this._stopRun();
+    synth.stopAll();
+    const spb = 60 / this._bpm();
+    let t = synth.ctx.currentTime + 0.15;
+    for (const n of this.notes) {
+      const dur = n.beats * spb;
+      if (!n.rest) for (const m of n.midis) synth.note(m, t, dur * 0.95, 0.22);
+      t += dur;
+    }
+    this._demoUntil = performance.now() + (t - synth.ctx.currentTime) * 1000 + 300;
+    this.msgEl.textContent = 'Listen to how it should sound…';
+    this.msgEl.className = 'ls-msg';
+  }
+
+  _playCurrentNote() {
+    const synth = this._getSynth();
+    if (!synth) return;
+    const item = this.seq[this._run?.idx ?? 0];
+    const n = item?.note;
+    if (!n || n.rest) return;
+    const t = synth.ctx.currentTime + 0.05;
+    for (const m of n.midis) synth.note(m, t, 1.2, 0.25);
+    this._demoUntil = performance.now() + 1500;
+  }
+
+  _startDrone() {
+    this._stopDrone();
+    const ctx = this.deps.getCtx();
+    const first = this.notes?.find(n => !n.rest);
+    if (!ctx || !first) return;
+    // Pick the key note: the first note of the exercise, placed below the
+    // violin's range (so the pitch detector never mistakes it for you).
+    const pc = first.midi % 12;
+    const root = 43 + ((pc - 7 + 12) % 12);
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+    gain.connect(ctx.destination);
+    const oscs = [root, root - 12].map((m) => {
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = midiToFrequency(m);
+      o.connect(gain);
+      o.start();
+      return o;
+    });
+    gain.gain.setTargetAtTime(0.09 * this.settings.volume, ctx.currentTime, 0.3);
+    this._drone = { ctx, gain, oscs };
+  }
+
+  _stopDrone() {
+    const d = this._drone;
+    if (!d) return;
+    this._drone = null;
+    d.gain.gain.setTargetAtTime(0.0001, d.ctx.currentTime, 0.1);
+    setTimeout(() => {
+      for (const o of d.oscs) { try { o.stop(); } catch { /* ignore */ } }
+      d.gain.disconnect();
+    }, 500);
+  }
+
+  // ───────────── Practice run ─────────────
+
+  _toggleRun() {
+    if (this._run && this._run.state !== 'done') {
+      this._stopRun();
+      this._prepareExercise();
+      return;
+    }
+    this._startRun();
+  }
+
+  _startRun() {
+    this.resultEl.classList.add('hidden');
+    // Cancel a "Listen" demo that may still be playing
+    this._synth?.stopAll();
+    this._demoUntil = 0;
+    for (const item of this.seq) item.result = null;
+    const mode = this._mode();
+    this._renderStrip(0);
+    const run = {
+      mode,
+      idx: 0,
+      state: 'playing',
+      lastFrame: performance.now(),
+      centsAll: [],
+    };
+    if (mode === 'tempo') {
+      this._getSynth(); // creates the click synth and resumes audio
+      const spb = 60 / this._bpm();
+      run.spb = spb;
+      run.countIn = 4;
+      run.t0 = performance.now() / 1000 + 0.3 + run.countIn * spb; // song time 0 (performance clock)
+      // Note start/end times (in beats → seconds)
+      let beat = 0;
+      for (const item of this.seq) {
+        item.start = beat * spb;
+        beat += item.note.beats;
+        item.end = beat * spb;
+        item.inTune = 0;
+        item.heard = 0;
+        item.frames = 0;
+        item.cents = [];
+      }
+      run.totalBeats = beat;
+      run.clickBeat = -run.countIn;
+    } else {
+      this._resetHold(run);
+    }
+    this._run = run;
+    this.btnStart.textContent = 'Stop';
+    this._showTarget(this.seq[0]?.note, 0);
+    this.msgEl.textContent = mode === 'tempo' ? 'Count-in…' : 'Play the note shown.';
+    this.msgEl.className = 'ls-msg';
+    this.onPlayingChange?.(true);
+  }
+
+  _resetHold(run) {
+    run.inTuneMs = 0;
+    run.wrongMs = 0;
+    run.silentMs = 0;
+    run.missed = false;
+    run.noteStart = performance.now();
+    run.window = []; // [{t, cents}] for vibrato
+  }
+
+  _stopRun() {
+    if (!this._run) return;
+    const wasActive = this._run.state !== 'done';
+    this._run = null;
+    this._synth?.stopAll();
+    if (this.btnStart) this.btnStart.textContent = 'Start';
+    if (wasActive) this.onPlayingChange?.(false);
+  }
+
+  _skipNote() {
+    const run = this._run;
+    if (!run || run.mode !== 'hold' || run.state !== 'playing') return;
+    this.seq[run.idx].result = 'miss';
+    this._colorChip(run.idx);
+    this._advanceHold();
+  }
+
+  /** Cents of `freq` from the nearest acceptable target note. */
+  _centsFrom(freq, note) {
+    let best = null;
+    for (const m of note.midis) {
+      const c = 1200 * Math.log2(freq / midiToFrequency(m));
+      if (best == null || Math.abs(c) < Math.abs(best)) best = c;
+    }
+    return best;
+  }
+
+  _showMeter(freq, cents, inTune) {
+    if (freq == null || cents == null) {
+      this.meterNeedle.classList.add('idle');
+      this.detEl.textContent = 'Listening…';
+      this.fb.setDetected(null);
+      return;
+    }
+    const clamped = Math.max(-50, Math.min(50, cents));
+    this.meterNeedle.classList.remove('idle');
+    this.meterNeedle.style.left = `${50 + clamped}%`;
+    this.meterNeedle.classList.toggle('good', inTune);
+    const info = getNoteInfo(freq);
+    const c = Math.round(cents);
+    this.detEl.textContent = info
+      ? `You: ${info.name}${info.octave} · ${Math.abs(c) > 99 ? 'wrong note' : `${c > 0 ? '+' : ''}${c}¢`}`
+      : 'Listening…';
+    this.fb.setDetected(freq, inTune);
+  }
+
+  /** Called every animation frame with the detected pitch (Hz or null). */
+  update(freq) {
+    const run = this._run;
+    const now = performance.now();
+    if (now < this._demoUntil) {
+      // Our own reference tone is playing: don't score it.
+      this._showMeter(null, null, false);
+      if (run) run.lastFrame = now;
+      return;
+    }
+    if (!run || run.state !== 'playing') {
+      // Idle: still show the tuning meter against the first/current target.
+      const note = this.seq?.[run?.idx ?? 0]?.note;
+      if (note && !note.rest && freq) {
+        const cents = this._centsFrom(freq, note);
+        this._showMeter(freq, cents, Math.abs(cents) <= this._tolerance());
+      } else this._showMeter(null, null, false);
+      return;
+    }
+    const dt = Math.min(100, now - run.lastFrame);
+    run.lastFrame = now;
+    if (run.mode === 'hold') this._updateHold(freq, dt, now);
+    else this._updateTempo(freq);
+  }
+
+  _updateHold(freq, dt, now) {
+    const run = this._run;
+    const item = this.seq[run.idx];
+    const note = item.note;
+    const ex = this.exercise;
+    const tol = this._tolerance();
+    const vibrato = ex.check === 'vibrato';
+    const holdMs = 1000 * (ex.holdSec ?? Math.max(0.35, Math.min(1.2, note.beats * 0.5)));
+
+    let cents = null;
+    let inTune = false;
+    if (freq) {
+      cents = this._centsFrom(freq, note);
+      inTune = Math.abs(cents) <= (vibrato ? tol + 30 : tol);
+    }
+    this._showMeter(freq, cents, inTune);
+
+    if (!freq) {
+      run.silentMs += dt;
+      if (run.silentMs > 250) { run.inTuneMs = 0; run.window = []; }
+      run.wrongMs = Math.max(0, run.wrongMs - dt);
+    } else if (inTune) {
+      run.silentMs = 0;
+      run.inTuneMs += dt;
+      run.wrongMs = Math.max(0, run.wrongMs - dt);
+      run.window.push({ t: now, cents });
+      while (run.window.length && now - run.window[0].t > holdMs) run.window.shift();
+    } else {
+      run.silentMs = 0;
+      run.wrongMs += dt;
+      run.inTuneMs = Math.max(0, run.inTuneMs - dt * 2);
+      if (run.wrongMs > 350 && !run.missed) {
+        run.missed = true;
+      }
+      if (run.wrongMs > 200) {
+        const c = Math.round(cents);
+        this.msgEl.className = 'ls-msg warn';
+        let text;
+        if (Math.abs(c) >= 100) text = `That’s ${getNoteInfo(freq)?.name ?? '?'}. Aim for ${label(note)}.`;
+        else if (note.finger === 0) text = `Open string is ${c > 0 ? 'sharp' : 'flat'} (${c > 0 ? '+' : ''}${c}¢): retune it in the Workstation tab.`;
+        else if (c > 0) text = `Sharp (+${c}¢): move the finger back towards the scroll.`;
+        else text = `Flat (${c}¢): move the finger forward towards the bridge.`;
+        this.msgEl.textContent = text;
+      }
+    }
+
+    const frac = Math.min(1, run.inTuneMs / holdMs);
+    this.holdFill.style.width = `${frac * 100}%`;
+    this.holdFill.classList.toggle('good', frac > 0);
+
+    if (run.inTuneMs >= holdMs) {
+      if (vibrato) {
+        const cs = run.window.map(w => w.cents);
+        const mean = cs.reduce((a, b) => a + b, 0) / (cs.length || 1);
+        const range = cs.length ? Math.max(...cs) - Math.min(...cs) : 0;
+        if (range < 20) {
+          this.msgEl.className = 'ls-msg warn';
+          this.msgEl.textContent = `Good pitch. Now add vibrato (wobble ${Math.round(range)}¢, aim for 20¢+)`;
+          return;
+        }
+        if (Math.abs(mean) > tol) {
+          this.msgEl.className = 'ls-msg warn';
+          this.msgEl.textContent = `Vibrato is off-centre (${Math.round(mean)}¢). Rock back from the note, not past it.`;
+          return;
+        }
+      }
+      const tookMs = now - run.noteStart;
+      const late = tookMs > holdMs + 5000;
+      for (const w of run.window) run.centsAll.push(w.cents);
+      item.result = run.missed || late ? 'late' : 'clean';
+      this.msgEl.className = 'ls-msg good';
+      this.msgEl.textContent = item.result === 'clean' ? 'Nice!' : 'Got it. Try to find it faster next time.';
+      this._colorChip(run.idx);
+      this._advanceHold();
+    }
+  }
+
+  _advanceHold() {
+    const run = this._run;
+    run.idx++;
+    this.holdFill.style.width = '0%';
+    if (run.idx >= this.seq.length) {
+      this._finish();
+      return;
+    }
+    this._resetHold(run);
+    this._setCurrentChip(run.idx);
+    this._showTarget(this.seq[run.idx].note, run.idx);
+  }
+
+  _updateTempo(freq) {
+    const run = this._run;
+    const latency = (this.deps.getLatencyMs?.() ?? 80) / 1000;
+    const now = performance.now() / 1000;
+
+    // Schedule metronome clicks a little ahead (mapping the performance
+    // clock onto the audio clock)
+    const synth = this._synth;
+    const ctxOk = synth && synth.ctx.state === 'running';
+    while (run.t0 + run.clickBeat * run.spb <= now + 0.15 && run.clickBeat <= run.totalBeats) {
+      const when = run.t0 + run.clickBeat * run.spb;
+      const isCount = run.clickBeat < 0;
+      if (ctxOk && when >= now - 0.02 && (this.settings.click || isCount)) {
+        const ctxWhen = synth.ctx.currentTime + (when - now);
+        synth.click(ctxWhen, ((run.clickBeat % 4) + 4) % 4 === 0, isCount ? this.settings.volume : null);
+      }
+      run.clickBeat++;
+    }
+
+    const songT = now - run.t0;
+    if (songT < 0) {
+      const beatsLeft = Math.ceil(-songT / run.spb);
+      this.msgEl.textContent = `Count-in… ${beatsLeft}`;
+      this.msgEl.className = 'ls-msg';
+      const first = this.seq[0]?.note;
+      if (freq && first && !first.rest) {
+        const c = this._centsFrom(freq, first);
+        this._showMeter(freq, c, Math.abs(c) <= this._tolerance());
+      } else this._showMeter(null, null, false);
+      return;
+    }
+
+    // Which note is showing now (visual time)
+    let vi = run.idx;
+    while (vi < this.seq.length && this.seq[vi].end <= songT) vi++;
+    if (vi !== run.idx && vi < this.seq.length) {
+      run.idx = vi;
+      this._showTarget(this.seq[vi].note, vi);
+      this._setCurrentChip(vi);
+    }
+
+    // Score against what was heard (time shifted by input latency)
+    const heardT = songT - latency;
+    const tol = this._tolerance();
+    let cents = null;
+    let inTune = false;
+    const cur = this.seq.find(it => heardT >= it.start && heardT < it.end);
+    if (cur && !cur.note.rest) {
+      const dur = cur.end - cur.start;
+      const grace = Math.min(0.08, dur * 0.25);
+      if (freq) {
+        cents = this._centsFrom(freq, cur.note);
+        inTune = Math.abs(cents) <= tol;
+      }
+      if (heardT - cur.start >= grace) {
+        cur.frames++;
+        if (freq) cur.heard++;
+        if (inTune) { cur.inTune++; cur.cents.push(cents); }
+      }
+    }
+    this._showMeter(freq, cents, inTune);
+    if (cur && !cur.note.rest) {
+      this.holdFill.style.width = `${Math.min(100, ((heardT - cur.start) / (cur.end - cur.start)) * 100)}%`;
+      this.holdFill.classList.toggle('good', inTune);
+    }
+
+    // Finalise notes whose (latency-shifted) window has passed
+    while (run.scored == null || run.scored < this.seq.length) {
+      const k = run.scored ?? 0;
+      const it = this.seq[k];
+      if (!it || heardT < it.end) break;
+      if (it.note.rest) it.result = 'clean';
+      else {
+        const frac = it.frames ? it.inTune / it.frames : 0;
+        const need = it.end - it.start < 0.2 ? 0.25 : 0.4;
+        it.result = frac >= need ? 'clean' : frac >= need / 2 ? 'late' : 'miss';
+        run.centsAll.push(...it.cents);
+        this.msgEl.className = `ls-msg ${it.result === 'clean' ? 'good' : it.result === 'miss' ? 'warn' : ''}`;
+        this.msgEl.textContent = it.result === 'clean' ? 'On it!' : it.result === 'late' ? 'Almost: hold it in tune for longer.' : 'Missed. Keep going!';
+      }
+      run.scored = k + 1;
+      this._colorChip(k);
+    }
+    if ((run.scored ?? 0) >= this.seq.length) this._finish();
+  }
+
+  _finish() {
+    const run = this._run;
+    if (!run) return;
+    run.state = 'done';
+    this.onPlayingChange?.(false);
+    this.btnStart.textContent = 'Start';
+    const scored = this.seq.filter(it => !it.note.rest);
+    const pts = scored.reduce((a, it) => a + (it.result === 'clean' ? 1 : it.result === 'late' ? 0.5 : 0), 0);
+    const acc = scored.length ? pts / scored.length : 0;
+    const stars = starsFor(acc);
+    const wasComplete = isLessonComplete(this.lesson);
+    const { improved } = recordRun(this.lesson.id, this.exIndex, acc, stars);
+    const nowComplete = isLessonComplete(this.lesson);
+    this._renderExTabs();
+
+    const cs = run.centsAll;
+    const mean = cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : 0;
+    const clean = scored.filter(it => it.result === 'clean').length;
+
+    const r = this.resultEl;
+    r.innerHTML = '';
+    const box = el('div', 'ls-result-box');
+    box.append(
+      el('div', 'ls-result-stars', starText(stars)),
+      el('div', 'ls-result-acc', `${Math.round(acc * 100)}%`),
+      el('div', 'ls-result-line', `${clean} of ${scored.length} notes clean${improved ? ' · new best!' : ''}`),
+    );
+    if (cs.length > 4) {
+      const m = Math.round(mean);
+      box.appendChild(el('div', 'ls-result-line', Math.abs(m) <= 3
+        ? 'Intonation: centred. Excellent.'
+        : `Intonation: you lean ${m > 0 ? 'sharp' : 'flat'} by about ${Math.abs(m)}¢.`));
+    }
+    let advice;
+    if (stars === 0) advice = 'Keep going! Slow down, or use "Wait for me", and aim for 60% to earn a star.';
+    else if (stars < 3) advice = 'Good work. Practise again for 3 stars: 95% clean notes.';
+    else advice = 'Perfect! Try a faster tempo for extra challenge.';
+    box.appendChild(el('p', 'ls-result-advice', advice));
+    if (!wasComplete && nowComplete) {
+      const nxt = ALL_LESSONS[this.lessonIndex + 1];
+      box.appendChild(el('p', 'ls-result-unlock', nxt ? `Lesson complete! Unlocked: ${nxt.lesson.title}` : 'You have completed the entire course. Bravo, maestro!'));
+    }
+
+    const btns = el('div', 'ls-result-btns');
+    const again = el('button', 'ls-btn', 'Practise again');
+    again.addEventListener('click', () => { r.classList.add('hidden'); this._startRun(); });
+    btns.appendChild(again);
+    const nextEx = this.exIndex + 1 < this.lesson.exercises.length;
+    if (nextEx) {
+      const n = el('button', 'ls-btn primary', 'Next exercise ›');
+      n.addEventListener('click', () => this.selectExercise(this.exIndex + 1));
+      btns.appendChild(n);
+    } else {
+      const nxt = ALL_LESSONS[this.lessonIndex + 1];
+      if (nxt && isLessonUnlocked(nxt.lesson.id)) {
+        const n = el('button', 'ls-btn primary', 'Next lesson ›');
+        n.addEventListener('click', () => this.openLesson(nxt.lesson.id, 0));
+        btns.appendChild(n);
+      }
+    }
+    const close = el('button', 'ls-btn ghost', 'Close');
+    close.addEventListener('click', () => r.classList.add('hidden'));
+    btns.appendChild(close);
+    box.appendChild(btns);
+    r.appendChild(box);
+    r.classList.remove('hidden');
+    this.msgEl.className = 'ls-msg';
+    this.msgEl.textContent = 'Finished. Press Start to go again.';
+  }
+
+  /** Pause practice when leaving the tab. */
+  pause() {
+    if (this.active) {
+      this._stopRun();
+      this._prepareExercise();
+    }
+    this._stopDrone();
+  }
+
+  resume() {
+    if (this.listening && this.settings.drone) this._startDrone();
+  }
+}

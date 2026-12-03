@@ -19,10 +19,12 @@
   <link rel="stylesheet" href="/src/styles/trainer.css">
   <link rel="stylesheet" href="/src/styles/tabs.css">
   <link rel="stylesheet" href="/src/styles/songplay.css">
+  <link rel="stylesheet" href="/src/styles/lessons.css">
 </head>
 <body>
   <nav id="app-tabs" class="app-tabs" role="tablist">
     <button class="app-tab active" role="tab" data-tab="workstation" aria-selected="true">Workstation</button>
+    <button class="app-tab" role="tab" data-tab="lessons" aria-selected="false">Lessons</button>
     <button class="app-tab" role="tab" data-tab="songplay" aria-selected="false">Song Play</button>
     <button id="mic-btn" class="app-mic hidden" type="button">Enable microphone</button>
     <button id="install-btn" class="app-install hidden" type="button">Install app</button>
@@ -36,6 +38,9 @@
     <section id="metronome-section"></section>
     <section id="fingerboard-section"></section>
     <section id="mixer-section"></section>
+  </main>
+  <main id="lessons" class="lessons hidden" data-tab-panel="lessons">
+    <section id="lessons-section"></section>
   </main>
   <main id="songplay" class="songplay hidden" data-tab-panel="songplay">
     <section id="song-browser-section"></section>

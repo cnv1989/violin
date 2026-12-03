@@ -13,6 +13,8 @@ import { generateScaleSequence } from './audio/scale-sequence.js';
 import { MetronomePanel } from './ui/metronome-panel.js';
 import { SongBrowser } from './ui/song-browser.js';
 import { SongPlayer } from './ui/song-player.js';
+import { LessonsView } from './ui/lessons-view.js';
+import { getSettings as getSongSettings } from './songs/progress-store.js';
 import { InputPicker, classifyInput } from './ui/input-picker.js';
 import { initLiveUpdates, getVersionInfo } from './native/live-update.js';
 import { initPwa } from './pwa/register.js';
@@ -84,6 +86,16 @@ const songPlayerSection = document.getElementById('song-player-section');
 const songBrowser = new SongBrowser(songBrowserSection);
 const songPlayer = new SongPlayer(songPlayerSection, { getCtx: () => engine.ctx });
 let activeTab = 'workstation';
+
+// --- Lessons tab (graded course, beginner → master) ---
+
+const lessonsView = new LessonsView(document.getElementById('lessons-section'), {
+  getCtx: () => engine.ctx,
+  getLatencyMs: () => getSongSettings().latencyMs,
+});
+lessonsView.onPlayingChange = (playing) => {
+  if (playing) { unlockAudio(); requestWakeLock(); } else releaseWakeLock();
+};
 let wakeLock = null;
 
 async function requestWakeLock() {
@@ -201,6 +213,8 @@ songPlayer.onRiffRequest = (song, from, to) => {
 function switchTab(tab) {
   if (tab === activeTab) return;
   if (activeTab === 'songplay' && songPlayer.active) songPlayer.pause();
+  if (activeTab === 'lessons') lessonsView.pause();
+  if (tab === 'lessons') lessonsView.resume();
   activeTab = tab;
   for (const btn of document.querySelectorAll('.app-tab')) {
     const on = btn.dataset.tab === tab;
@@ -219,7 +233,7 @@ for (const btn of document.querySelectorAll('.app-tab')) {
 }
 try {
   const saved = localStorage.getItem('vaw.activeTab');
-  if (saved === 'songplay') switchTab('songplay');
+  if (saved === 'songplay' || saved === 'lessons') switchTab(saved);
 } catch { /* ignore */ }
 
 scalePanel.onScaleChange = (scaleData) => fingerboard.setScale(scaleData);
@@ -386,6 +400,8 @@ function startRenderLoop() {
   function renderLoop() {
     const onWorkstation = activeTab === 'workstation';
     const songActive = activeTab === 'songplay' && songPlayer.active;
+    const lessonsOpen = activeTab === 'lessons' && lessonsView.listening;
+    const lessonActive = lessonsOpen && lessonsView.active;
 
     if (onWorkstation) {
       // Draw all input meters
@@ -408,7 +424,7 @@ function startRenderLoop() {
 
     // Pitch detection (every frame while a song is playing, otherwise every other frame)
     pitchFrame++;
-    if (songActive || (onWorkstation && pitchFrame % 2 === 0)) {
+    if (songActive || lessonActive || ((onWorkstation || lessonsOpen) && pitchFrame % 2 === 0)) {
       const { data, sampleRate } = engine.getPitchData();
       const freq = pitchDetector.detect(data, sampleRate);
       if (onWorkstation) {
@@ -418,6 +434,7 @@ function startRenderLoop() {
         if (scaleTrainer.active) scaleTrainer.update(freq);
       }
       if (songActive) songPlayer.update(freq);
+      if (lessonsOpen) lessonsView.update(freq);
     }
 
     // Latency display (every frame — outputLatency updates dynamically)
@@ -590,5 +607,5 @@ boot();
 
 // Debug/test hook (dev server only)
 if (import.meta.env?.DEV) {
-  window.__vaw = { engine, songBrowser, songPlayer, inputPicker };
+  window.__vaw = { engine, songBrowser, songPlayer, inputPicker, lessonsView };
 }

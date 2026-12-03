@@ -1,9 +1,32 @@
 # Violin Audio Workstation
 
-A browser and Android app for violin and other bowed strings. It has two tabs:
+A browser and Android app for violin and other bowed strings. It has three tabs:
 
 - **Workstation**: tuner, tuning presets, scale display, scale trainer, metronome, fingerboard and a multi-device mixer.
+- **Lessons**: a step-by-step violin course from your first open string to master level. The app listens to you play and gives each exercise up to three stars.
 - **Song Play**: a Rocksmith-style play-along game. Notes fly toward you on a 3D highway: colours are strings, numbers are fingers. The app listens through the microphone and scores pitch and timing.
+
+## Lessons
+
+66 lessons with 170+ exercises, in five levels. Each lesson unlocks when you finish the one before it, or you can tick **Unlock all lessons**.
+
+| Level | Intonation target | What you learn |
+| --- | --- | --- |
+| **1 Beginner** | ±40¢ | Each open string, string crossings, long tones, fingers 1–4, D and A major, first tunes (Hot Cross Buns, Mary Had a Little Lamb, Twinkle, Ode to Joy) |
+| **2 Elementary** | ±30¢ | Two-octave G major, low 1 and low 2 finger patterns, C/F/B♭ major, minor scales, eighth and dotted rhythms, arpeggios, crossing patterns, Bach's Minuet in G, Amazing Grace, speed builder |
+| **3 Intermediate** | ±25¢ | 2nd and 3rd position, shifting, two-octave scales and arpeggios, vibrato, chromatic scale, double stops, sixteenths and triplets, harmonic and melodic minor, Canon, Greensleeves |
+| **4 Advanced** | ±18¢ | 4th and 5th position, shifting ladders, three-octave scales and arpeggios, broken thirds, natural harmonics, thirds and sixths, détaché and bariolage études, vibrato on every note |
+| **5 Master** | ±12¢ | 7th position and above, three-octave scales in several keys, ±8¢ precision intervals, broken octaves, dominant and diminished arpeggios, velocity étude at ♩=132, final recital |
+
+How practice works:
+
+- Every exercise shows the note, the string, the finger and the position. A fingerboard diagram marks where to put the finger and where your pitch actually lands.
+- **Wait mode** waits until you hold each note in tune. **Tempo mode** gives a one-bar count-in, then moves on with the metronome. You can switch any exercise to wait mode with **Wait for me**.
+- Each exercise is repeated several times. Stars depend on clean notes: 60% earns ★, 80% earns ★★, 95% earns ★★★. Results also tell you whether you tend to play sharp or flat.
+- Vibrato exercises check that the pitch actually wobbles around the note. Double-stop exercises accept either note, because the pitch detector follows one voice.
+- **Listen** plays the exercise, **Play note** plays the current note, and an optional drone sounds the key note. Tempo can be set from 50% to 150%.
+
+Lessons are written in a compact note notation (`src/lessons/curriculum.js`). Scales and arpeggios are generated (`src/lessons/generators.js`). Fingerings are worked out by a small dynamic-programming solver that can be pinned to a string or position (`src/lessons/notation.js`). Progress is saved in the browser.
 
 ## Song Play
 

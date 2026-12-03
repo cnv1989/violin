@@ -1,6 +1,6 @@
 /* Violin Audio Workstation service worker (generated at build time). */
-const VERSION = "1.2.0-mura1ys6";
-const PRECACHE = ["./","assets/index-PkiR1-64.css","assets/index-Dq7eicS9.js","assets/web-O_9CMIW7.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png"];
+const VERSION = "1.2.0-mx6ycj2y";
+const PRECACHE = ["./","assets/index-DY6P9wu9.css","assets/index-CLQg3Pqd.js","assets/web-DE2HDQtc.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png"];
 const CACHE = `vaw-${VERSION}`;
 
 self.addEventListener('install', (event) => {
