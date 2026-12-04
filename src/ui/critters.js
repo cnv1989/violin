@@ -210,7 +210,7 @@ function drawFace(P, g, kind, K, mono) {
     const eye = P.g(eyes, `crit-eye crit-eye-${side}`);
     eye.style.transformOrigin = `${cx}px ${ey}px`;
     P.f(eye, E(cx, ey, 7.5 * es, 8.6 * es), '#FFFFFF');
-    const r = 5.2 * es;
+    const r = 4.7 * es;
     const pupil = P.mk(eye, 'path', { d: `${E(cx, ey + 0.5, r)}${E(cx + r * 0.38, ey + 0.5 - r * 0.42, r * 0.36)}${E(cx - r * 0.34, ey + 0.5 + r * 0.44, r * 0.17)}`, fill: INK, 'fill-rule': 'evenodd' }, 'crit-pupil');
     pupil.style.transformOrigin = `${cx}px ${ey}px`;
     P.l(g, `M${cx - 7 * es},${ey + 2.4} Q${cx},${ey - 8 * es} ${cx + 7 * es},${ey + 2.4}`, P.lw * 0.9, INK, `crit-arc crit-arc-${side}`);
@@ -242,15 +242,15 @@ function drawFace(P, g, kind, K, mono) {
 
 function drawTail(P, g, kind, K) {
   switch (kind) {
-    case 'bear': P.o(g, E(42.5, 100, 5.6), K.m); break;
+    case 'bear': P.o(g, E(41, 99, 6.6), K.m); break;
     case 'dog': P.o(g, 'M47,102 C39.5,101 32.5,96 30,87.5 C29.3,85 32.4,83.2 34.2,85.2 C38.2,90 43.5,93 49,94.5Z', K.m); break;
     case 'cat': P.t(g, 'M48,103 C38,108.5 25.5,104.5 24,92.5 C23.3,86.5 26.5,82.5 30,84.5', 4.6, K.m); break;
-    case 'bird': P.o(g, 'M48,98 C41,94.5 33,94.5 29.5,98 C32.5,99.5 34,101 34.5,102.5 C30.5,103.5 28,106 28.5,109.5 C32.5,108.5 36,108.5 38.5,109.5 C39,111.5 41,113 44,113 C47,111 49,107 49,103Z', K.d); break;
+    case 'bird': P.o(g, 'M48.5,96 C40,91 27,92.5 25.5,100 C24.5,106 31,112.5 40,112 C45,111.5 48.5,108 49,104Z', K.d); P.l(g, 'M45,100 C39,99 33,99.5 29.5,101.5 M45.5,105 C40,105.5 35,106.5 32,108.5', P.fw * 0.8); break;
     case 'fox':
       P.o(g, 'M49,105 C37,111.5 20,105 17,90 C15,80 17,72 21,67.5 C24,74 30,78.5 36,84.5 C42,90.5 47.5,97 49,105Z', K.m);
       P.o(g, 'M21,67.5 C17,72 15.2,79 16.2,86.5 C19,83 21.5,84.5 24.5,81.5 C27,79 30,81 32.5,81 C28,76.5 23.5,72.5 21,67.5Z', K.l);
       break;
-    case 'owl': P.o(g, 'M46,101 L33.5,102.5 L38.5,106 L35,110.5 L48,108.5Z', K.d); break;
+    case 'owl': P.o(g, 'M48,98 C40,95 29.5,98 29,104 C28.6,109.5 36,113 43,112 C46.5,111.5 48.5,108.5 48.5,105Z', K.d); P.l(g, 'M44.5,102 C39,101.5 34.5,103 32.5,105.5', P.fw * 0.8); break;
     case 'bunny': P.o(g, E(41.5, 101, 6.4), '#FFFFFF'); break;
     case 'hedgehog': P.o(g, 'M46,78 L32.5,80 L38,87 L28.5,91.5 L36.5,97 L30.5,104.5 L44,104 L76,104 L89.5,104.5 L83.5,97 L91.5,91.5 L82,87 L87.5,80 L74,78Z', K.d); break;
     case 'squirrel':
@@ -259,7 +259,7 @@ function drawTail(P, g, kind, K) {
       P.l(g, 'M15.5,84 C13.5,72 16,61 22.5,54.5', 2.8, K.d);
       break;
     case 'deer': P.o(g, 'M47,97.5 C40.5,96.5 36,99.5 36.3,104.5 C40,106.2 45,105.2 48,103Z', K.l); break;
-    case 'turtle': P.o(g, 'M46,103.5 L34.5,109 L47,110.5Z', K.m); break;
+    case 'turtle': P.o(g, 'M47,102 C41,101.5 35,103.5 33,107.5 C37.5,110.5 43,110.5 47.5,109Z', K.m); break;
     case 'mouse': P.t(g, 'M47,104.5 C36,110 23.5,106.5 23,96.5 C22.7,90 30,88.5 31.5,94', 2.2, '#F4AEBF'); break;
     default:
   }
@@ -319,6 +319,8 @@ function drawHat(P, g, id) {
     default:
   }
 }
+/** Hats are drawn a little larger than their reference size so they read as a treasure. */
+const HAT_SCALE = 1.3;
 const HAT_TOP = { 'hat-party': 24.5, 'hat-bow': 12, 'hat-flower': 12, 'hat-crown': 16, 'hat-wizard': 23.5 };
 
 /* ---------- instruments ---------- */
@@ -507,7 +509,7 @@ export function createCritter(kind, opts = {}) {
   if (K.rim) P.mk(headl, 'path', { d: K.head || HEAD, fill: 'none', stroke: INK, 'stroke-width': P.lw, 'stroke-linejoin': 'round' }, 'crit-rim');
   if (!mystery) drawFace(P, P.g(headl, 'crit-facef'), kind, K, mono);
   if (kind === 'dog') ears();
-  const hatG = P.g(P.g(headl, null, `translate(${K.hat[0]} ${K.hat[1]}) rotate(${K.hat[2]}) scale(${K.hat[3]})`), 'crit-hat');
+  const hatG = P.g(P.g(headl, null, `translate(${K.hat[0]} ${K.hat[1]}) rotate(${K.hat[2]}) scale(${K.hat[3] * HAT_SCALE})`), 'crit-hat');
 
   if (!isFace) {
     // both arms go in front of the head, so raised paws match; only a violin arm stays behind, to tuck the violin under the chin
@@ -545,7 +547,7 @@ export function createCritter(kind, opts = {}) {
     // the face crop: a square on the head; it grows upwards to keep a hat in the picture
     let [cx, cy, s] = K.fb;
     if (hatId) {
-      const top = Math.min(cy - s / 2, K.hat[1] - HAT_TOP[hatId] * K.hat[3] - 3);
+      const top = Math.min(cy - s / 2, K.hat[1] - HAT_TOP[hatId] * K.hat[3] * HAT_SCALE - 3);
       const bottom = cy + s / 2;
       s = Math.max(s, bottom - top);
       cy = bottom - s / 2;
