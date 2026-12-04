@@ -1,36 +1,34 @@
 /**
- * Critter avatars in the ThinkaMaJigger house style.
+ * LITTLE MUSICIANS: chibi critter avatars for the violin practice app.
  *
- * Twelve animals on ONE puppet rig (the same thinking as the shows' Hazel,
- * Miko and Rocket rigs, ported to plain DOM + SVG): flat bold fills, one navy
- * outline at one weight, finer lines for details inside a shape, the shared
- * eyes (white, big navy pupil, two shine dots) and the shared blush.
+ * One shared puppet rig for all 12 animals: a big head (about 60 % of the
+ * height) on a small body with stubby arms, built around HOLDING AND PLAYING
+ * an instrument. Drawn flat in the ThinkaMaJigger house style: bold fills,
+ * one navy outline at one weight, finer lines inside shapes, the shared eyes
+ * (white, navy pupil, two shine dots) and blush.
  *
- * Every animal is drawn in the same 200 x 200 space, facing the viewer:
+ * Everything is drawn in a 120 x 120 box (feet on y = 113, head centre
+ * 60,49). All motion is CSS (critters.css): this file only builds the SVG
+ * and toggles data attributes.
  *
- *   svg.crit.crit-<kind>            data-mood, data-inst, data-react
- *     ellipse.crit-shadow
- *     circle.crit-ring              golden-note ring (reaction only)
- *     g.crit-hop                    one-shot reactions (jump, hop)
- *       g.crit-bounce               mood loop (breathing, bop, groove)
- *         g.crit-tail
- *         feet, g.crit-body
- *         g.crit-inst-b             instrument parts behind the head
- *         g.crit-nod                one-shot head reactions (nod)
- *           g.crit-head             mood pose + sway
- *             g.crit-ear-l / -r, head, markings
- *             g.crit-face           g.crit-eyes > g.crit-pupils, happy eyes, mouths
- *             g.crit-hat
- *         g.crit-inst-f             instrument parts in front
- *         g.crit-arm-l / -r         rotate at the shoulder; may hold a g.crit-held-*
- *     g.crit-fx                     sparkles, notes, a heart
- *
- * JavaScript only builds the drawing and toggles attributes; every pose and
- * every movement lives in critters.css. Pivots are set inline as
- * transform-origin (in drawing units) so the CSS can stay generic.
+ * Rig (class names; see critters.css for the joints):
+ *   svg.crit.crit-<kind>[data-mood][data-ins][data-react]
+ *     .crit-shadow
+ *     .crit-all   (one-shot reactions: jumps)   > .crit-hop (mood loop: bounce / breathing)
+ *        .crit-tail > .crit-taill
+ *        .crit-body (torso, belly, feet)
+ *        [prop: instruments that stand on their own: drum, cello, xylophone, harp]
+ *        .crit-head (pose) > .crit-headl (loop) > .crit-ear-l/-r, skull, marks, .crit-eyes > .crit-eye-l/-r, .crit-arc-l/-r,
+ *                                                  .crit-smile / .crit-open / .crit-oh, .crit-hat
+ *        .crit-arm.crit-arm-f (pose) > .crit-arml (loop) > arm, .crit-held-f > .crit-heldl (held item), grip
+ *        [front prop: tuba]
+ *        .crit-arm.crit-arm-n (pose) > .crit-arml (loop) > .crit-held-n > .crit-heldl (bow, stick ...), arm
+ *     .crit-fx: .crit-spark (stars), .crit-note (notes)
+ * The far arm (the viewer's right) is built inside a mirror group, so one pose
+ * angle means the same thing for both arms (positive = outwards and up). It is
+ * drawn in front of the head like the near arm, except when it holds a violin:
+ * then it goes behind the head, so the violin tucks under the chin.
  */
-
-const NS = 'http://www.w3.org/2000/svg';
 
 export const INK = '#2B2140';
 export const KINDS = ['bear', 'dog', 'cat', 'bird', 'fox', 'owl', 'bunny', 'hedgehog', 'squirrel', 'deer', 'turtle', 'mouse'];
@@ -39,626 +37,562 @@ export const REACTIONS = ['golden', 'great', 'good', 'almost', 'hello'];
 export const HATS = ['hat-party', 'hat-bow', 'hat-flower', 'hat-crown', 'hat-wizard'];
 export const INSTRUMENTS = ['violin', 'drum', 'flute', 'cello', 'triangle', 'xylophone', 'harp', 'tuba', 'bells'];
 
-/** Sample times (ms) for the harness filmstrips: the telling moments of each loop and reaction. */
+/** Sample times (ms) for the harness filmstrips: the telling moments of each loop / reaction. */
 export const SHOWCASE = {
   moods: {
-    idle: [0, 1800, 3600, 4400, 5103, 5540, 7200, 8300],
-    happy: [0, 190, 375, 560, 750, 940, 1125, 1310],
-    curious: [0, 450, 900, 1350, 1800, 2250, 2700, 3150],
-    proud: [0, 500, 1000, 1500, 2000, 2500, 3000, 3500],
+    idle: [0, 900, 1340, 1800, 2700, 3290, 3470, 3660],
+    happy: [0, 150, 300, 450, 600, 750, 900, 1350],
+    curious: [0, 450, 900, 1500, 1900, 2200, 2370, 2680],
+    proud: [0, 300, 600, 900, 1200, 1500, 1800, 2400],
     play: [0, 150, 300, 450, 600, 750, 900, 1050],
   },
   reactions: {
-    golden: [0, 130, 300, 460, 620, 800, 980, 1150],
-    great: [0, 100, 220, 340, 460, 600, 720, 840],
-    good: [0, 100, 160, 240, 320, 400, 480, 660],
-    almost: [0, 140, 280, 360, 500, 640, 780, 920],
-    hello: [0, 160, 300, 400, 560, 740, 920, 1160],
+    golden: [0, 130, 330, 520, 700, 880, 1040, 1300],
+    great: [0, 90, 220, 340, 460, 580, 720, 900],
+    good: [0, 80, 220, 320, 430, 540, 650, 780],
+    almost: [0, 120, 260, 400, 540, 680, 820, 1000],
+    hello: [0, 160, 330, 500, 670, 840, 1010, 1480],
   },
 };
 
+const REACT_MS = { golden: 1300, great: 900, good: 800, almost: 1000, hello: 1400 };
+
+const NS = 'http://www.w3.org/2000/svg';
 const BLUSH = '#FF7E9D';
-const MOUTH = '#7A2E3A';
+const BERRY = '#8E2F45';
 const TONGUE = '#FF8FA8';
-const GOLD = '#FFC83D';
-const BEAK = '#FFC23D';
-const BEAK_LOW = '#F2A20C';
-const REACT_MS = { golden: 1400, great: 1000, good: 800, almost: 1100, hello: 1400 };
+const GOLD = '#FFC93D';
+const PINK = '#FFA9BE';
+const BEAK = '#FFB52E';
+const WOOD = '#DE8B3A';
+const STICK = '#F7E0AE';
+const SILVER = '#C9D8E6';
+const MIRROR = 'translate(120 0) scale(-1 1)';
 
-/* ------------------------------------------------------------------ helpers */
+/** An ellipse as a path (every shape is a <path>, so the CSS is uniform). */
+const E = (cx, cy, rx, ry = rx) => `M${cx - rx},${cy}a${rx},${ry} 0 1,0 ${2 * rx},0a${rx},${ry} 0 1,0 ${-2 * rx},0Z`;
+/** Scale every number in a path string. */
+const scalePath = (d, s) => d.replace(/-?\d+(\.\d+)?/g, (v) => String(+(v * s).toFixed(2)));
 
-function node(tag, attrs, parent) {
-  const n = document.createElementNS(NS, tag);
-  for (const k in attrs) if (attrs[k] != null) n.setAttribute(k, attrs[k]);
-  if (parent) parent.appendChild(n);
-  return n;
+/** Colouring-book tone for the "plain" (mono) version. */
+function tone(hex) {
+  if (hex === 'none' || hex === INK) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const L = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return L > 0.8 ? '#FFFFFF' : L > 0.5 ? '#FFFBF1' : '#F1E7D4';
 }
-const group = (parent, cls, pivot, transform) =>
-  node('g', { class: cls, transform, style: pivot ? `transform-origin:${pivot[0]}px ${pivot[1]}px` : null }, parent);
 
-/** Mirror a path (absolute M/L/C/Q/Z coordinate pairs only) around the middle, x = 100. */
-const flip = (d) => d.replace(/(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)/g, (_, x, y) => `${+(200 - x).toFixed(2)} ${y}`);
-const LEFT = { d: (d) => d, x: (x) => x };
-const RIGHT = { d: flip, x: (x) => 200 - x };
-const both = (d) => `${d} ${flip(d)}`;
-
-const viewBox = ([x, y, side]) => `${+x.toFixed(2)} ${+y.toFixed(2)} ${+side.toFixed(2)} ${+side.toFixed(2)}`;
-const circlePath = (x, y, r) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
-function starPath(cx, cy, R, r, n = 5) {
-  let d = '';
-  for (let i = 0; i < n * 2; i++) {
-    const a = (Math.PI * i) / n - Math.PI / 2;
-    const q = i % 2 ? r : R;
-    d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * q).toFixed(1)} ${(cy + Math.sin(a) * q).toFixed(1)} `;
-  }
-  return `${d}Z`;
-}
-const sparklePath = (x, y, r) => {
-  const k = r * 0.2;
-  return `M${x} ${y - r} Q${x + k} ${y - k} ${x + r} ${y} Q${x + k} ${y + k} ${x} ${y + r} Q${x - k} ${y + k} ${x - r} ${y} Q${x - k} ${y - k} ${x} ${y - r} Z`;
-};
-const notePath = (x, y) => `M${x + 4.6} ${y} a4.6 3.7 0 1 1 -9.2 0 a4.6 3.7 0 1 1 9.2 0 v-17 q8 1.5 8.5 9 q-3.5 -4 -8.5 -4 Z`;
-const heartPath = (x, y, s) => `M${x} ${y + s * 0.9} C${x - s * 1.5} ${y - s * 0.1} ${x - s * 0.75} ${y - s * 1.25} ${x} ${y - s * 0.35} C${x + s * 0.75} ${y - s * 1.25} ${x + s * 1.5} ${y - s * 0.1} ${x} ${y + s * 0.9} Z`;
-
-/**
- * The pen: every shape goes through it, so the three looks (colour, mono
- * line art, mystery silhouette) and the two line weights stay consistent.
- */
-function makePen(mode, lw, fw) {
-  const myst = mode === 'mystery';
-  const mono = mode === 'mono';
-  const ink = myst ? '#43348C' : INK;
-  const tone = (c) => (myst ? '#6C5BC0' : mono ? (c === INK ? INK : '#FFFFFF') : c);
-  const lineTone = (c) => (myst ? '#6C5BC0' : mono ? (c === INK ? INK : '#CBC4DA') : c);
-  // mono: a soft line round each patch that has no outline (tummy, muzzle, inner ear), like a colouring book
-  const patch = (c) => (mono && c !== INK && c !== '#FFFFFF' ? { stroke: '#CBC4DA', 'stroke-width': fw * 0.7 } : null);
-  const stroke = (w) => (w ? { stroke: ink, 'stroke-width': w === 1 ? lw : fw, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' } : null);
-  return {
-    mode, ink, lw, fw, tone,
-    /** A filled path. w: 1 = the outline weight, 2 = the fine weight, 0 = no outline. */
-    p: (parent, d, fill, w = 0, cls) => node('path', { d, fill: tone(fill), class: cls, ...(stroke(w) || patch(fill)) }, parent),
-    e: (parent, cx, cy, rx, ry, fill, w = 0, cls) => node('ellipse', { cx, cy, rx, ry, fill: tone(fill), class: cls, ...(stroke(w) || patch(fill)) }, parent),
-    /** A detail line in a colour (fur marks, whiskers, strings). */
-    l: (parent, d, colour, width, cls) => node('path', { d, fill: 'none', stroke: lineTone(colour), 'stroke-width': width ?? fw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: cls }, parent),
-    /** A rod: a thick coloured line with the ink outline round it (bows, antlers, thin tails). */
-    rod(parent, d, colour, width) {
-      node('path', { d, fill: 'none', stroke: ink, 'stroke-width': width + fw * 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
-      node('path', { d, fill: 'none', stroke: tone(colour), 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
+function pen(mono, lw, fw) {
+  const col = (c) => (mono ? tone(c) : c);
+  const mk = (p, tag, at, cls) => {
+    const n = document.createElementNS(NS, tag);
+    if (cls) n.setAttribute('class', cls);
+    for (const k in at) if (at[k] != null) n.setAttribute(k, at[k]);
+    if (p) p.appendChild(n);
+    return n;
+  };
+  const P = {
+    lw, fw, mk, col,
+    g: (p, cls, tf) => mk(p, 'g', { transform: tf }, cls),
+    /** filled shape with the outline */
+    o: (p, d, fill, cls) => mk(p, 'path', { d, fill: col(fill), stroke: INK, 'stroke-width': lw, 'stroke-linejoin': 'round' }, cls),
+    /** filled detail with the fine outline */
+    f: (p, d, fill, cls, w = fw) => mk(p, 'path', { d, fill: col(fill), stroke: INK, 'stroke-width': w, 'stroke-linejoin': 'round' }, cls),
+    /** flat fill, no outline (a marking inside a shape) */
+    n: (p, d, fill, cls) => mk(p, 'path', { d, fill: col(fill) }, cls),
+    /** a detail line */
+    l: (p, d, w = fw, stroke = INK, cls = '') => mk(p, 'path', { d, fill: 'none', stroke: col(stroke), 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, `crit-ln ${cls}`),
+    /** an outlined tube (tails, brass): a wide ink stroke under a coloured one */
+    t: (p, d, w, colour) => {
+      mk(p, 'path', { d, fill: 'none', stroke: INK, 'stroke-width': w + 2 * lw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, 'crit-tubeo');
+      return mk(p, 'path', { d, fill: 'none', stroke: col(colour), 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, 'crit-tube');
     },
   };
+  return P;
 }
 
-/* --------------------------------------------------------- the shared body */
-
-const HEAD = 'M100 38 C134 38 156 58 156 88 C156 114 132 130 100 130 C68 130 44 114 44 88 C44 58 66 38 100 38 Z';
-const BODY = 'M100 116 C123 116 137 140 136 161 C135 179 121 187 100 187 C79 187 65 179 64 161 C63 140 77 116 100 116 Z';
-const BODY_BIG = 'M100 116 C126 116 141 140 140 162 C139 180 123 188 100 188 C77 188 61 180 60 162 C59 140 74 116 100 116 Z';
-const ARM = 'M63.5 138 C63.5 129 78.5 129 78.5 138 L80 163 C80 175 62 175 62 163 Z';
-const WING = 'M64 135 C69 128 81.5 131 81 141 C80.5 158 74 169 60 176 C57 162 58 146 64 135 Z';
-const SHOULDER = [71, 139];
-const HAND = [71, 169];   // the paw, with the arm hanging straight down
-const NECK = [100, 126];
-const FEET = [100, 196];
-const FLOOR = 198;
-
-/* ------------------------------------------------------------ the animals */
-/* Each animal: s = size on the shared stage, k = tempo, o = phase (s), ob = beat offset when the band plays,
-   col = palette, pts = the points a face crop must keep in view (left side; mirrored), and its own parts. */
-
-const KIND = {
-  bear: {
-    s: 1.06, k: 1.12, o: -1.3, ob: 0,
-    col: { main: '#C98B5A', dark: '#A56A3C', belly: '#F6DFBD', inner: '#F6DFBD', foot: '#A56A3C' },
-    pts: [[44, 40]], face: 'snout', nose: [9, 6.8], muzzle: [25, 17], body: BODY_BIG,
-    earPivot: [62, 58],
-    ear(P, g, m, c) { P.e(g, m.x(59), 50, 15.5, 15.5, c.main, 1); P.e(g, m.x(60), 51.5, 7.5, 7.5, c.inner); },
-    tailPivot: [128, 172],
-    tail(P, g, c) { P.e(g, 131, 170, 8.5, 8.5, c.main, 1); },
-  },
-  dog: {
-    s: 1.04, k: 0.94, o: -2.1, ob: -0.3,
-    col: { main: '#8FB8EC', dark: '#5E8FD6', belly: '#EEF5FF', inner: '#5E8FD6', foot: '#5E8FD6' },
-    pts: [[36, 60]], face: 'snout', nose: [8.5, 6.5], muzzle: [23, 16], earFront: true, earFlop: true,
-    earPivot: [60, 48],
-    ear(P, g, m, c) { P.p(g, m.d('M64 44 C46 40 33 58 35 82 C36 97 45 104 51 97 C57 88 56 68 68 56 Z'), c.dark, 1); },
-    marks(P, g, c) { P.e(g, 121, 87, 17, 18, '#B9D5F7'); },
-    tailPivot: [124, 174],
-    tail(P, g, c) { P.rod(g, 'M124 174 C142 176 154 164 152 146', c.dark, 9); },
-  },
-  cat: {
-    s: 1.04, k: 1, o: 0, ob: 0,
-    col: { main: '#F6C445', dark: '#DC9A1E', belly: '#FFF3CC', inner: '#FF9EB5', nose: '#F58BA6' },
-    pts: [[56, 12]], face: 'cat', muzzle: [21, 13.5], whiskers: true,
-    earPivot: [70, 52],
-    ear(P, g, m, c) { P.p(g, m.d('M49 68 L56 13 Q78 22 95 43 Z'), c.main, 1); P.p(g, m.d('M58 55 L61 27 Q72 33 83 45 Z'), c.inner); },
-    marks(P, g, c, tiny) { if (!tiny) P.l(g, 'M100 44.5 L100 54 M87 46.5 L89 55 M113 46.5 L111 55', c.dark, P.fw * 1.15); },
-    tailPivot: [122, 176],
-    tail(P, g, c) {
-      P.rod(g, 'M122 177 C150 189 176 172 169 147 C166 135 154 136 153 145', c.main, 10);
-      P.l(g, 'M169.6 150 C167.5 136 154 135.5 153 145', c.dark, 10);
-    },
-  },
-  bird: {
-    s: 0.98, k: 0.86, o: -0.7, ob: -0.6,
-    col: { main: '#FF8A8A', dark: '#E8606E', belly: '#FFE4DC', foot: '#FFB23D' },
-    pts: [[90, 12]], face: 'beak', wings: true, oneCrest: true,
-    earPivot: [100, 42],
-    ear(P, g, m, c) { P.p(g, 'M90 44 C82 30 86 16 96 13 C99 19 100 24 100 29 C103 19 110 11 119 12 C121 24 116 36 108 44 Z', c.dark, 1); },
-    tailPivot: [124, 174],
-    tail(P, g, c) { P.p(g, 'M120 170 C134 160 150 153 159 155 C158 161 154 166 149 168 C155 168 161 170 163 175 C157 179 151 180 145 180 C149 183 152 187 152 191 C140 193 128 189 120 183 Z', c.dark, 1); },
-  },
-  fox: {
-    s: 1.02, k: 0.97, o: -2.9, ob: 0,
-    col: { main: '#F5843C', dark: '#C95F22', belly: '#FFF4E3', inner: '#FFF4E3', foot: '#5A3A2E', tip: '#5A3A2E' },
-    pts: [[50, 7]], face: 'snout', nose: [7.5, 5.8],
-    earPivot: [70, 52],
-    ear(P, g, m, c) {
-      P.p(g, m.d('M47 68 L50 8 Q76 20 96 44 Z'), c.main, 1);
-      P.p(g, m.d('M57 56 L57 28 Q70 34 83 46 Z'), c.inner);
-      P.p(g, m.d('M52 12 L51.5 27 Q57 22 63 17.5 Z'), c.tip);
-    },
-    marks(P, g, c) { P.p(g, 'M47.5 97 C62 91 82 97 100 105 C118 97 138 91 152.5 97 C149 115 128 127 100 127 C72 127 51 115 47.5 97 Z', c.belly); },
-    tailPivot: [122, 174],
-    tail(P, g, c) {
-      P.p(g, 'M118 176 C150 192 184 172 180 138 C178 124 167 118 160 126 C166 144 152 158 122 160 Z', c.main, 1);
-      P.p(g, 'M177.5 142 C177 128 168 121 162.5 127 C165 135 170 139 177.5 142 Z', c.belly);
-    },
-  },
-  owl: {
-    s: 1.02, k: 1.18, o: -1.7, ob: -0.3,
-    col: { main: '#A9774F', dark: '#84563A', belly: '#F3DDBA', disc: '#FBEBD0', foot: '#FFB23D' },
-    pts: [[46, 22]], face: 'beak', wings: true, eye: { dx: 22, r: 1.18 },
-    earPivot: [66, 52],
-    ear(P, g, m, c) { P.p(g, m.d('M51 64 L46 23 Q70 28 90 44 Z'), c.dark, 1); },
-    marks(P, g, c) { P.p(g, 'M100 65 C90 49 53 51 51 84 C49 110 76 123 100 113 C124 123 151 110 149 84 C147 51 110 49 100 65 Z', c.disc); },
-    bodyMarks(P, g, c) { P.l(g, 'M90 150 Q94 154 98 150 M102 150 Q106 154 110 150 M96 161 Q100 165 104 161', '#DDBE93', P.fw); },
-  },
-  bunny: {
-    s: 0.98, k: 0.9, o: -3.4, ob: -0.6,
-    col: { main: '#EFE8F8', dark: '#CFC2E6', belly: '#FFFFFF', inner: '#FFB3C6', nose: '#F58BA6' },
-    pts: [[70, 0]], face: 'cat', teeth: true, whiskers: true,
-    earPivot: [74, 50],
-    ear(P, g, m, c) { P.p(g, m.d('M60 58 C50 30 56 4 70 0 C84 4 90 30 87 52 Z'), c.main, 1); P.p(g, m.d('M66.5 50 C61 30 64 13 70 10 C77 13 80 30 80 46 Z'), c.inner); },
-    tailPivot: [128, 172],
-    tail(P, g, c) { P.e(g, 132, 170, 10, 10, c.belly, 1); },
-  },
-  hedgehog: {
-    s: 1.02, k: 1.06, o: -0.4, ob: -0.9,
-    col: { main: '#F0D2AE', dark: '#8A6A50', belly: '#FBEEDC', inner: '#E8B48E', spike: '#8A6A50', foot: '#D9B48F' },
-    pts: [[30, 108], [28, 84], [44, 36], [64, 22], [90, 13]], face: 'snout', nose: [7, 6], muzzle: [20, 13],
-    earPivot: [60, 62],
-    ear(P, g, m, c) { P.e(g, m.x(57), 60, 9.5, 9.5, c.main, 1); P.e(g, m.x(57.5), 61, 4.5, 4.5, c.inner); },
-    crown(P, g, c) { P.p(g, 'M46 124 L30 108 L43 100 L28 84 L43 76 L32 58 L49 54 L44 36 L62 38 L64 22 L80 30 L90 13 L100 28 L110 13 L120 30 L136 22 L138 38 L156 36 L151 54 L168 58 L157 76 L172 84 L157 100 L170 108 L154 124 Z', c.spike, 1); },
-    marks(P, g, c) { P.p(g, 'M68 48 L79 58 L89.5 47 L100 58 L110.5 47 L121 58 L132 48 C122 41.5 110 40.5 100 40.5 C90 40.5 78 41.5 68 48 Z', c.spike); },
-    back(P, g, c) { P.p(g, 'M68 128 L52 138 L64 148 L49 160 L63 168 L54 182 L72 186 L128 186 L146 182 L137 168 L151 160 L136 148 L148 138 L132 128 Z', c.spike, 1); },
-  },
-  squirrel: {
-    s: 1.01, k: 0.84, o: -2.3, ob: -0.15,
-    col: { main: '#D9773F', dark: '#A8502A', belly: '#FBE3C8', inner: '#F7B79A', foot: '#A8502A' },
-    pts: [[50, 9]], face: 'snout', nose: [6, 4.8], muzzle: [20, 13], teeth: true,
-    earPivot: [70, 52],
-    ear(P, g, m, c) { P.p(g, m.d('M51 66 L55 28 L50 10 L62 20 Q80 28 94 44 Z'), c.main, 1); P.p(g, m.d('M60 54 L62 33 Q72 37 82 46 Z'), c.inner); },
-    tailPivot: [122, 176],
-    tail(P, g, c) {
-      P.p(g, 'M116 178 C152 194 190 170 186 122 C184 96 162 84 149 98 C142 108 150 120 161 115 C166 134 156 152 122 160 Z', c.main, 1);
-      P.l(g, 'M138 172 C160 168 174 150 175 128 M170 104 C164 99 158 100 155 105', '#F4A572', P.fw * 1.3);
-    },
-  },
-  deer: {
-    s: 1.03, k: 1.03, o: -1.1, ob: -0.45,
-    col: { main: '#DBA873', dark: '#B37E4C', belly: '#FBEFD5', inner: '#FFC9B0', antler: '#A9713C' },
-    pts: [[66, 12], [56, 20], [28, 40]], face: 'snout', nose: [7.5, 5.8], muzzle: [21, 14],
-    earPivot: [56, 62],
-    ear(P, g, m, c) { P.p(g, m.d('M52 70 C38 62 28 50 28 38 C42 38 56 46 64 58 Z'), c.main, 1); P.p(g, m.d('M49 62 C41 56 36 50 35 44.5 C43 46 51 51 56 57 Z'), c.inner); },
-    crown(P, g, c) { P.rod(g, both('M80 46 L70 16 M74 28 L59 22 M77 37 L88 26'), c.antler, 4.2); },
-    marks(P, g, c, tiny) { if (!tiny) P.p(g, circlePath(100, 49, 3.4) + circlePath(86, 53, 2.8) + circlePath(114, 53, 2.8), c.belly); },
-    tailPivot: [126, 170],
-    tail(P, g, c) { P.p(g, 'M124 166 Q142 156 139 174 Q132 178 124 176 Z', c.belly, 1); },
-    bodyMarks(P, g, c) { P.p(g, circlePath(76, 150, 2.6) + circlePath(124, 150, 2.6) + circlePath(121, 161, 2), c.belly); },
-  },
-  turtle: {
-    s: 1.02, k: 1.25, o: -3.1, ob: -0.75,
-    col: { main: '#86D072', dark: '#4E9A52', belly: '#F6ECA9', shell: '#4E9A52', shellLine: '#3B7F45' },
-    pts: [[44, 40]], face: 'wide', body: BODY_BIG,
-    faceBack(P, g, c) { P.p(g, 'M52 146 C54 126 76 116 100 116 C124 116 146 126 148 146 Z', c.shell, 1); P.l(g, 'M62 140 L70 130 M138 140 L130 130', c.shellLine, P.fw); },
-    marks(P, g, c, tiny) { if (!tiny) P.p(g, circlePath(100, 48, 3.2) + circlePath(88, 52, 2.4) + circlePath(112, 52, 2.4), c.dark); },
-    back(P, g, c) {
-      P.e(g, 100, 154, 53, 41, c.shell, 1);
-      P.l(g, 'M52 144 L64 136 M148 144 L136 136 M49 160 L61 163 M151 160 L139 163 M56 176 L66 172 M144 176 L134 172', c.shellLine, P.fw);
-    },
-    bodyMarks(P, g, c) { P.l(g, 'M100 138 L100 178 M83 152 L117 152 M84 166 L116 166', '#D9C877', P.fw); },
-    tailPivot: [130, 180],
-    tail(P, g, c) { P.p(g, 'M128 174 L150 184 L130 190 Z', c.main, 1); },
-  },
-  mouse: {
-    s: 0.96, k: 0.8, o: -1.9, ob: -1.05,
-    col: { main: '#BDBBD2', dark: '#9896B4', belly: '#F2F1F9', inner: '#FFB3C6', nose: '#F58BA6', foot: '#F2A7B8' },
-    pts: [[30, 44], [44, 28]], face: 'cat', muzzle: [20, 13], whiskers: true, teeth: true,
-    earPivot: [60, 58],
-    ear(P, g, m, c) { P.e(g, m.x(52), 50, 22, 22, c.main, 1); P.e(g, m.x(53), 51.5, 12.5, 12.5, c.inner); },
-    tailPivot: [124, 178],
-    tail(P, g, c) { P.rod(g, 'M124 178 C150 188 174 172 166 150 C162 140 150 143 153 152', '#F2A7B8', 3.6); },
-  },
-};
-
-/* ------------------------------------------------------------------- face */
-
-function drawFace(P, g, K, c, tiny) {
-  const colour = P.mode === 'colour';
-  const eye = { dx: 21, y: 86, r: 1, ...K.eye };
-  const ex = [100 - eye.dx, 100 + eye.dx];
-  const r = eye.r * (tiny ? 1.12 : 1);
-  const face = group(g, 'crit-face');
-
-  if (colour) P.p(face, circlePath(62, 102, 7.5) + circlePath(138, 102, 7.5), BLUSH, 0, 'crit-blush');
-  if (K.muzzle) P.e(face, 100, 106, K.muzzle[0], K.muzzle[1], c.belly);
-
-  // eyes: open (they blink and look about), happy arcs, or softly shut
-  const eyes = group(face, 'crit-eyes', [100, eye.y]);
-  for (const x of ex) P.e(eyes, x, eye.y, 10 * r, 12 * r, '#FFFFFF', 2);
-  const pupils = group(eyes, 'crit-pupils');
-  for (const x of ex) {
-    P.e(pupils, x, eye.y + 1, 7 * r, 7 * r, INK);
-    P.e(pupils, x + 2.8 * r, eye.y - 2.4 * r, 2.7 * r, 2.7 * r, '#FFFFFF');
-    if (!tiny) P.e(pupils, x - 2.4 * r, eye.y + 4 * r, 1.25 * r, 1.25 * r, '#FFFFFF');
-  }
-  const a = 9.5 * r;
-  P.l(face, ex.map((x) => `M${x - a} ${eye.y + 4} Q${x} ${eye.y - 10 * r} ${x + a} ${eye.y + 4}`).join(' '), INK, P.lw, 'crit-eye-happy');
-  P.l(face, ex.map((x) => `M${x - a} ${eye.y - 1} Q${x} ${eye.y + 9 * r} ${x + a} ${eye.y - 1}`).join(' '), INK, P.lw, 'crit-eye-shut');
-
-  const mouthPivot = [100, 104];
-  if (K.face === 'beak') {
-    P.p(face, 'M94 101.5 L106 101.5 L100 109.5 Z', BEAK_LOW, 2, 'crit-m-smile');
-    const open = group(face, 'crit-m-open');
-    P.p(open, 'M91.5 100 L108.5 100 L100 116 Z', MOUTH, 2);
-    P.p(open, 'M94.5 108 L105.5 108 L100 117.5 Z', BEAK_LOW, 2);
-    P.p(face, 'M94 104.5 L106 104.5 L100 113 Z', BEAK_LOW, 2, 'crit-m-oh');
-    P.p(face, 'M90 97.5 Q100 91.5 110 97.5 L100 108.5 Z', BEAK, 2);
-    return;
-  }
-  if (K.face === 'wide') {
-    P.p(face, circlePath(95.5, 98.5, 1.6) + circlePath(104.5, 98.5, 1.6), INK);
-    P.l(group(face, 'crit-m-smile', mouthPivot), 'M84 103.5 Q100 117 116 103.5', INK, P.fw * 1.15);
-    const open = group(face, 'crit-m-open');
-    P.p(open, 'M85 103.5 Q100 107 115 103.5 Q112 121 100 121 Q88 121 85 103.5 Z', MOUTH, 2);
-    P.e(open, 100, 117, 6, 3, TONGUE);
-    P.e(face, 100, 109, 4.6, 5.4, MOUTH, 2, 'crit-m-oh');
-    return;
-  }
-  const snout = K.face === 'snout';
-  const ny = snout ? 98.5 : 98;        // nose
-  const my = snout ? 106.5 : 105;      // where the smile hangs from
-  if (K.whiskers && !tiny) P.l(face, both('M70 107 L54 106 M70 112 L56 114.5'), P.mode === 'colour' ? c.dark : INK, P.fw * 0.85);
-  const smile = group(face, 'crit-m-smile', mouthPivot);
-  P.l(smile, `M100 ${ny + 3} L100 ${my} M100 ${my} Q94 ${my + 6.5} 88 ${my + 1.5} M100 ${my} Q106 ${my + 6.5} 112 ${my + 1.5}`, INK, P.fw);
-  if (K.teeth) P.p(smile, `M96 ${my + 1.2} L104 ${my + 1.2} L104 ${my + 7} Q100 ${my + 8.6} 96 ${my + 7} Z M100 ${my + 1.2} L100 ${my + 7.6}`, '#FFFFFF', 2);
-  const open = group(face, 'crit-m-open');
-  P.p(open, `M88.5 ${my} Q100 ${my + 3.4} 111.5 ${my} Q110 ${my + 15.5} 100 ${my + 15.5} Q90 ${my + 15.5} 88.5 ${my} Z`, MOUTH, 2);
-  P.e(open, 100, my + 12, 5.6, 3, TONGUE);
-  P.e(face, 100, my + 5.5, 4.6, 5.6, MOUTH, 2, 'crit-m-oh');
-  if (snout) {
-    P.e(face, 100, ny, K.nose[0], K.nose[1], INK, 0);
-    if (!tiny && P.mode !== 'mystery') P.e(face, 97.4, ny - 1.8, K.nose[0] * 0.36, K.nose[1] * 0.3, '#FFFFFF').setAttribute('opacity', 0.55);
-  } else {
-    P.p(face, 'M95 96.4 Q100 94.2 105 96.4 Q103.4 101.2 100 102.4 Q96.6 101.2 95 96.4 Z', c.nose, 2);
-  }
-}
-
-/* ------------------------------------------------------------------- hats */
-
-const HAT = {
-  'hat-party': {
-    top: [[103, 6]],
-    draw(P, g) {
-      P.p(g, 'M81 50 L103 15 L123 47 Q102 56 81 50 Z', '#3BC4B5', 1);
-      P.l(g, 'M93 33.5 L112 30.5 M88 44 L118 40', '#FFE08A', P.fw * 1.5);
-      P.e(g, 103, 14.5, 6.5, 6.5, '#FF7E9D', 1);
-    },
-  },
-  'hat-bow': {
-    top: [[94, 28], [138, 28]],
-    draw(P, g) {
-      P.p(g, 'M116 43 C106 29 91 29 90 39 C89 49 96 57 103 55 C109 53 113 48 116 43 Z M116 43 C126 29 141 29 142 39 C143 49 136 57 129 55 C123 53 119 48 116 43 Z', '#FF6A8E', 1);
-      P.e(g, 116, 43, 6.2, 6.2, '#FF9DB6', 1);
-    },
-  },
-  'hat-flower': {
-    top: [[132, 30], [150, 44]],
-    draw(P, g) {
-      let d = '';
-      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; d += circlePath(+(132 + Math.cos(a) * 9.5).toFixed(1), +(50 + Math.sin(a) * 9.5).toFixed(1), 7.6); }
-      P.p(g, d, '#FFB3C7', 2);
-      P.e(g, 132, 50, 6.4, 6.4, '#FFD95A', 2);
-    },
-  },
-  'hat-crown': {
-    top: [[72, 20], [100, 13]],
-    draw(P, g) {
-      P.p(g, 'M76 48 L72 22 L87 33 L100 15 L113 33 L128 22 L124 48 Q100 54 76 48 Z', GOLD, 1);
-      P.e(g, 100, 38.5, 4.4, 4.4, '#FF6A8E', 2);
-      P.p(g, circlePath(85, 41, 2.4) + circlePath(115, 41, 2.4), '#3BC4B5');
-    },
-  },
-  'hat-wizard': {
-    top: [[113, 6], [66, 46]],
-    draw(P, g) {
-      P.p(g, 'M67 50 Q100 36 133 50 Q100 61 67 50 Z', '#5B4BC4', 1);
-      P.p(g, 'M82 47 C85 30 93 17 113 9 C108 21 115 33 119 47 Q100 41 82 47 Z', '#7565DE', 1);
-      P.p(g, starPath(100, 31.5, 6.4, 2.8), GOLD);
-    },
-  },
-};
-
-/* ------------------------------------------------------------ instruments */
-/* back / front are drawn on the body (behind / in front of the head);
-   heldL / heldR ride on the paws: `rot` turns the drawing (made for a paw at HAND, arm hanging straight down)
-   so it points the right way once the arm is in its playing pose (set in critters.css). */
-
-const WOOD = '#D9853B';
-const WOOD_DARK = '#5A3A2A';
-const BRASS = '#F2B93B';
-const STICK = '#EBCB95';
-const STEEL = '#C9D2E0';
-const bow = (len) => (P, g, x, y) => P.rod(g, `M${x - 8} ${y} L${x + len} ${y}`, '#F6E3B4', 2.2);
-/** A violin-family body lying along +x from the tail end: used for the violin and, bigger, the cello. */
-function drawFiddle(P, g, transform, k, wood) {
-  const v = node('g', { transform: `${transform} scale(${k})` }, g);
-  P.e(v, 65, 0, 5, 5, wood, 2);
-  P.p(v, 'M-8 0 C-8 -11 2 -14 9 -11 C12.5 -9.5 14.5 -9 17 -9.5 C20 -10 22 -12 27 -12 C33 -12 38 -7 38 0 C38 7 33 12 27 12 C22 12 20 10 17 9.5 C14.5 9 12.5 9.5 9 11 C2 14 -8 11 -8 0 Z', wood, 1);
-  // tailpiece, bridge, and the fingerboard running up the neck
-  P.p(v, 'M-5 -2.4 L3 -1.5 L3 1.5 L-5 2.4 Z M22 -2.8 L62 -2.5 L62 2.5 L22 2.8 Z', WOOD_DARK, 2);
-  P.l(v, 'M9.5 -6.5 L9.5 6.5', INK, (P.fw * 0.9) / k);
-  return v;
-}
-const INSTRUMENT = {
-  violin: {
-    armRBack: true, // one paw holds the neck from behind...
-    armLBack: true, // ...and the bow arm stays under the chin
-    back(P, g) { drawFiddle(P, g, 'translate(108 133.5) rotate(6)', 1.12, WOOD); },
-    heldL: { rot: 6, draw: bow(58) },
-  },
-  cello: {
-    armRBack: true,
-    back(P, g) {
-      const v = drawFiddle(P, g, 'translate(114.8 178.3) rotate(-57)', 1.42, '#C06A2B');
-      P.l(v, 'M-8 0 L-13.5 0', INK, P.fw / 1.42);
-    },
-    heldL: { rot: 16.7, draw: bow(60) },
-  },
-  drum: {
-    front(P, g) {
-      P.p(g, 'M75 169 L75 185 Q100 197 125 185 L125 169 Z', '#E5533D', 1);
-      P.l(g, 'M79 176 L87 188.5 L95.5 178 L104.5 191 L113 178 L121 188.5', '#FFD98A', P.fw);
-      P.e(g, 100, 169, 25, 7.5, '#FFF6E0', 1);
-    },
-    heldL: { rot: -21, swing: true, draw(P, g, x, y) { P.rod(g, `M${x - 5} ${y} L${x + 33} ${y}`, STICK, 2.8); P.e(g, x + 35, y, 4, 4, '#FFD95A', 2); } },
-    heldR: { rot: 21, swing: true, draw(P, g, x, y) { P.rod(g, `M${x + 5} ${y} L${x - 33} ${y}`, STICK, 2.8); P.e(g, x - 35, y, 4, 4, '#FFD95A', 2); } },
-  },
-  flute: {
-    front(P, g) {
-      P.rod(g, 'M60 116 L163 107.5', '#DCE3EE', 5);
-      P.l(g, 'M92 113.4 L92.1 113.4 M106 112.2 L106.1 112.2 M150 108.6 L150.1 108.6', INK, 2.6);
-    },
-  },
-  triangle: {
-    heldL: { rot: -95, swing: true, draw(P, g, x, y) { P.l(g, `M${x} ${y - 2} L${x} ${y + 9}`, INK, P.fw); P.rod(g, `M${x} ${y + 9} L${x + 18} ${y + 39} L${x - 18} ${y + 39} L${x - 5} ${y + 17.5}`, STEEL, 3.4); } },
-    heldR: { rot: -58, swing: true, draw(P, g, x, y) { P.rod(g, `M${x + 3} ${y} L${x - 46} ${y + 10}`, STEEL, 2.2); } },
-  },
-  xylophone: {
-    front(P, g) {
-      P.l(g, 'M63 173 L137 176 M63 189 L137 186', INK, P.fw * 1.5);
-      ['#FF595E', '#FFCA3A', '#8AC926', '#3FA7E0', '#9B6BD6'].forEach((col, i) => {
-        const x = 67 + i * 13.6, t = 165 + i * 2, b = 197 - i * 2;
-        P.p(g, `M${x + 2} ${t} L${x + 9} ${t} Q${x + 11} ${t} ${x + 11} ${t + 2} L${x + 11} ${b - 2} Q${x + 11} ${b} ${x + 9} ${b} L${x + 2} ${b} Q${x} ${b} ${x} ${b - 2} L${x} ${t + 2} Q${x} ${t} ${x + 2} ${t} Z`, col, 2);
-      });
-    },
-    heldL: { rot: 0, draw(P, g, x, y) { P.l(g, `M${x} ${y - 6} L${x} ${y + 11}`, INK, P.fw * 1.1); P.e(g, x, y + 13, 4.4, 4.4, '#FF7E9D', 2); } },
-    heldR: { rot: 0, draw(P, g, x, y) { P.l(g, `M${x} ${y - 6} L${x} ${y + 11}`, INK, P.fw * 1.1); P.e(g, x, y + 13, 4.4, 4.4, '#3BC4B5', 2); } },
-  },
-  harp: {
-    front(P, g) {
-      P.l(g, 'M158 110 L158 187 M150 114 L150 187 M142 121 L142 177 M134 127 L134 162 M126 131 L126 147', '#8A6A3C', 1.5);
-      P.rod(g, 'M166 190 L166 102 C150 104 140 125 118 133 L148 190 Z', '#F0B429', 4.6);
-    },
-  },
-  tuba: {
-    back(P, g) {
-      P.rod(g, 'M101 124 C90 140 84 160 104 173 C126 187 160 172 165 134', BRASS, 7.5);
-      P.rod(g, 'M113 151 C123 143 135 148 133 158 C131 166 119 168 114 162', BRASS, 4.6);
-      P.p(g, 'M151 100 C158 112 160 124 158 137 L172 137 C170 124 174 112 185 100 Z', BRASS, 1);
-      P.e(g, 168, 99, 19, 7.5, '#FFE08A', 1);
-      P.e(g, 168, 99.6, 11, 3.6, '#C98A1B');
-    },
-  },
-  bells: {
-    heldL: { rot: -104, swing: true, draw: drawBell },
-    heldR: { rot: 104, swing: true, draw: drawBell },
-  },
-};
-function drawBell(P, g, x, y) {
-  P.l(g, `M${x} ${y - 2} L${x} ${y + 8}`, INK, P.fw * 1.2);
-  P.e(g, x, y + 29.5, 3.4, 3.4, '#C98A1B', 2);
-  P.p(g, `M${x} ${y + 6} C${x - 9} ${y + 6} ${x - 10} ${y + 18} ${x - 13} ${y + 27} L${x + 13} ${y + 27} C${x + 10} ${y + 18} ${x + 9} ${y + 6} ${x} ${y + 6} Z`, GOLD, 1);
-}
-
-/* ---------------------------------------------------------- the critter */
+const HEAD = 'M60,22 C80,22 93,33 93,50 C93,66 80,76 60,76 C40,76 27,66 27,50 C27,33 40,22 60,22Z';
+const HEAD_CAT = 'M60,22 C80,22 93,33 93,49 C93,52.5 92.4,55.5 91.3,58.2 L96.5,62.6 L89.2,63.8 C83.5,71.5 73,76 60,76 C47,76 36.5,71.5 30.8,63.8 L23.5,62.6 L28.7,58.2 C27.6,55.5 27,52.5 27,49 C27,33 40,22 60,22Z';
+const HEAD_FOX = 'M60,22 C79,22 92,33 92.6,48 C92.7,51 92.3,53.5 91.6,56 L99.5,61 L90.2,64.6 C85,71.2 74,76.5 60,76.5 C46,76.5 35,71.2 29.8,64.6 L20.5,61 L28.4,56 C27.7,53.5 27.3,51 27.4,48 C28,33 41,22 60,22Z';
 
 /**
- * @param {string} kind one of KINDS
- * @param {{size?: number, crop?: 'full'|'face', mono?: boolean, mystery?: boolean, animated?: boolean,
- *          mood?: string, hat?: string|null, instrument?: string|null}} [opts]
- * @returns {SVGSVGElement} with setMood(mood), react(name) and setHat(id | null)
+ * Per-kind look. m / d / l = main, dark and light fur; p = inner ear.
+ * s = overall size (about the feet); k = tempo (loop durations x k); o = phase offset (s);
+ * ep = ear joint; tp = tail joint; fb = face-crop box [centre x, centre y, size];
+ * hat = [x, y, tilt, scale] where hats sit.
  */
+const KIND = {
+  bear: { m: '#C98B5B', d: '#A56A3E', l: '#F7E1C3', p: '#F7E1C3', s: 1, k: 1.14, o: -0.9, bw: 1.1, ep: [41, 33], tp: [46, 100], fb: [60, 46.5, 77], tie: '#2EC4B6', hat: [60, 26.5, 6, 1] },
+  dog: { m: '#8FBAF0', d: '#5B8FD8', l: '#F0F6FF', p: '#F0F6FF', s: 0.97, k: 0.95, o: -1.7, ep: [38, 27], tp: [47, 99], fb: [60, 47.5, 80], tie: '#FF7A59', hat: [60, 26.5, 6, 1] },
+  cat: { m: '#F8CA4B', d: '#E59E22', l: '#FFF5D2', p: PINK, s: 0.97, k: 1, o: 0, ep: [43, 31], tp: [48, 103], fb: [60, 44, 85], tie: '#7B5CFF', hat: [60, 27, 6, 1], head: HEAD_CAT },
+  bird: { m: '#FF8D8D', d: '#EA6474', l: '#FFE9E0', p: PINK, s: 0.93, k: 0.84, o: -0.4, ep: [60, 25], tp: [47, 104], fb: [60, 42.5, 75], tie: '#2EC4B6', hat: [66, 27.5, 14, 0.95], arm: 'wing', feet: BEAK },
+  fox: { m: '#FF8A3C', d: '#DB5F1E', l: '#FFF6EA', p: '#5A3440', s: 0.97, k: 0.92, o: -2.3, ep: [42, 31], tp: [48, 103], fb: [60, 42, 90], tie: '#2EC4B6', hat: [60, 27, 6, 1], head: HEAD_FOX, rim: true },
+  owl: { m: '#A97B5C', d: '#7E563E', l: '#F5E4C8', p: '#F5E4C8', s: 0.95, k: 1.2, o: -0.3, ep: [40, 32], tp: [47, 104], fb: [60, 43.5, 84], tie: '#FF6A6A', hat: [60, 26.5, 6, 1], arm: 'wing', feet: BEAK, eye: 1.14 },
+  bunny: { m: '#EEE7F8', d: '#CFC2E8', l: '#FFFFFF', p: PINK, s: 0.94, k: 0.9, o: -2.9, ep: [45, 33], tp: [46, 101], fb: [60, 40.5, 82], tie: '#FF8FB3', hat: [60, 27, 6, 1] },
+  hedgehog: { m: '#F3D5B0', d: '#8B6349', l: '#FDF0DE', p: '#E9B58E', s: 0.94, k: 1.06, o: -3.4, ep: [37, 33], tp: [60, 100], fb: [60, 43.5, 85], tie: '#5BB8F0', hat: [60, 27.5, 6, 1], rim: true },
+  squirrel: { m: '#D8703E', d: '#AC4F28', l: '#FCE3C8', p: '#FCE3C8', s: 0.94, k: 0.8, o: -0.6, ep: [43, 31], tp: [48, 104], fb: [60, 43, 88], tie: '#3FBF8F', hat: [60, 27, 6, 1] },
+  deer: { m: '#DDA873', d: '#B37E4B', l: '#FDF1DA', p: PINK, s: 0.95, k: 1.04, o: -1.9, ep: [38, 34], tp: [46, 101], fb: [60, 42.5, 95], tie: '#FF8FB3', hat: [60, 27, 6, 1] },
+  turtle: { m: '#86D17A', d: '#4FA356', l: '#EDF8CC', p: '#EDF8CC', s: 0.96, k: 1.3, o: -2.6, ep: [40, 30], tp: [46, 107], fb: [60, 49, 72], tie: '#FF9F45', hat: [60, 26.5, 6, 1] },
+  mouse: { m: '#C4C2D8', d: '#9D9ABA', l: '#F5F3FA', p: PINK, s: 0.9, k: 0.78, o: -1.4, ep: [39, 35], tp: [47, 104], fb: [60, 44, 90], tie: '#7B5CFF', hat: [60, 26.5, 6, 1] },
+};
+
+/* ---------- head parts ---------- */
+
+/** The left ear (the right one is mirrored). */
+function drawEar(P, g, kind, K) {
+  switch (kind) {
+    case 'bear': P.o(g, E(36.5, 28.5, 9.6), K.m); P.n(g, E(36.5, 29, 4.8), K.l); break;
+    case 'dog': P.o(g, 'M38.5,24.5 C28.5,23 20.6,31 20,45 C19.7,54.5 23,61.5 28,61.5 C33,61.5 35.2,54.5 35.6,46.5 C36,38.5 38.2,32.5 41.8,28Z', K.d); break;
+    case 'cat': P.o(g, 'M31,41 C29.5,29 31.5,17 35,9.8 C36,7.8 38,7.8 39.4,9.2 C45.5,14.5 51.5,20.5 57,27Z', K.m); P.n(g, 'M35.6,31 C35,24.5 36,19 37.6,15 C41.5,18.5 45,22 48.5,26Z', K.p); break;
+    case 'fox': P.o(g, 'M29.5,43 C27,30 28.5,16 32.5,6.5 C33.5,4.5 35.8,4.5 37.2,6 C44.5,13 51.5,20 57.5,27.5Z', K.m); P.n(g, 'M34,33 C33,25.5 33.8,18.5 35.6,12.5 C40,17 44.5,22 48.5,27.5Z', K.p); break;
+    case 'owl': P.o(g, 'M31.5,41 C29,31.5 28.6,22.5 30.2,14 C30.5,12.6 31.8,12.2 33,12.8 C39.5,16.5 45.5,21.5 51,28Z', K.d); break;
+    case 'bunny': P.o(g, 'M39,36 C33.5,24 33.5,9.5 40.5,3.5 C41.8,2.4 43.6,2.6 44.6,4 C50,11.5 52.5,24 51.5,34Z', K.m); P.n(g, 'M41.6,31 C38.6,22 38.9,12.5 42,8.6 C45.5,13 47.5,22 47,30.5Z', K.p); break;
+    case 'hedgehog': P.o(g, E(34.5, 33.5, 5.6), K.m); P.n(g, E(34.5, 34, 2.6), K.p); break;
+    case 'squirrel': P.o(g, 'M32.5,40 C30.5,30 31.2,20 33.5,13 L35.5,5.5 L39.5,11.5 C45.5,16.5 51.5,22 56,27.5Z', K.m); P.n(g, 'M36,31 C35.5,25 36.2,19.5 37.6,15.5 C41.5,19 45,22.5 48,26Z', K.l); break;
+    case 'deer': P.o(g, 'M37,37.5 C28.5,38 20,33 15.5,24.5 C15,23.2 15.8,22 17,22 C26.5,21.5 35.5,25.5 41.5,32.5Z', K.m); P.n(g, 'M34.5,34 C29,33.5 23.5,30.5 20,26 C26,26 31.5,28.5 35.5,32Z', K.p); break;
+    case 'mouse': P.o(g, E(31.5, 27.5, 13), K.m); P.n(g, E(31.5, 28, 7.8), K.p); break;
+    default:
+  }
+}
+
+/** Things behind the skull that are not a pair of ears. */
+function drawBackHead(P, g, kind, K) {
+  if (kind === 'hedgehog') {
+    P.o(g, 'M27,60 L19,53 L26,47 L19,39 L28,35 L24,25 L34,25 L33,14.5 L43,19 L46,8.5 L55,16 L61,6.5 L67,16 L75,9 L78,19.5 L88,15.5 L87,26 L97,26.5 L92.5,35.5 L101,40 L94.5,47 L101.5,53.5 L93,60Z', K.d);
+  } else if (kind === 'deer') {
+    P.t(g, 'M48,27 C46,21 45.5,15 47,8.5 M46.2,17.5 C43,16 40.8,13.5 40,10 M72,27 C74,21 74.5,15 73,8.5 M73.8,17.5 C77,16 79.2,13.5 80,10', 2.6, '#A9743F');
+  }
+}
+
+/** Markings on the skull (under the face). */
+function drawMarks(P, g, kind, K) {
+  switch (kind) {
+    case 'bear': P.n(g, E(60, 62.5, 12, 8.8), K.l); break;
+    case 'dog': P.n(g, E(74.6, 52, 12, 13), K.d); P.n(g, E(60, 62.5, 11.5, 8.6), K.l); break;
+    case 'cat': P.l(g, 'M60,25.5 v5.5 M52.6,26.6 l1.2,5 M67.4,26.6 l-1.2,5', 2.6, K.d); P.n(g, E(60, 63.2, 10, 6.4), K.l); break;
+    case 'bird': P.n(g, E(60, 63, 18, 10.5), K.l); break;
+    case 'fox': P.n(g, 'M27.4,50 C35,53 42,62.5 60,57.5 C78,62.5 85,53 92.6,50 L91.6,56 L99.5,61 L90.2,64.6 C85,71.2 74,76.5 60,76.5 C46,76.5 35,71.2 29.8,64.6 L20.5,61 L28.4,56Z', K.l); break;
+    case 'owl': P.n(g, `${E(45.4, 52.4, 14, 14.4)}${E(74.6, 52.4, 14, 14.4)}`, K.l); P.n(g, 'M52,23.2 Q60,21.5 68,23.2 L60,32Z', K.d); break;
+    case 'bunny': P.n(g, E(60, 63.2, 10.5, 6.6), K.l); break;
+    case 'hedgehog': P.n(g, 'M31.5,39.5 C36.5,29 47,22 60,22 C73,22 83.5,29 88.5,39.5 L82,35 L78,40.5 L72,33.5 L66.5,39 L60,32.5 L53.5,39 L48,33.5 L42,40.5 L38,35Z', K.d); P.n(g, E(60, 62.5, 11, 8.2), K.l); break;
+    case 'squirrel': P.n(g, E(60, 63.5, 14, 7.6), K.l); break;
+    case 'deer': P.n(g, `${E(52.5, 29.5, 1.9)}${E(60, 26.8, 2.1)}${E(67.5, 29.5, 1.9)}`, K.l); P.n(g, E(60, 63, 11.5, 8.2), K.l); break;
+    case 'turtle': P.n(g, `${E(49.5, 28.5, 2.6, 1.9)}${E(60, 26, 3, 2.1)}${E(70.5, 28.5, 2.6, 1.9)}`, K.d); break;
+    case 'mouse': P.n(g, E(60, 63.2, 9.6, 6.2), K.l); break;
+    default:
+  }
+}
+
+const FACE = {
+  bear: { nose: 'big', mouth: 'smile', my: 63.2 },
+  dog: { nose: 'big', mouth: 'smile', my: 63.2 },
+  cat: { nose: 'pink', mouth: 'w', my: 63.4, whisk: true },
+  bird: { mouth: 'beak' },
+  fox: { nose: 'mid', mouth: 'smile', my: 63.6 },
+  owl: { mouth: 'beak' },
+  bunny: { nose: 'pink', mouth: 'w', my: 63.4, teeth: true },
+  hedgehog: { nose: 'big', mouth: 'smile', my: 63.2 },
+  squirrel: { nose: 'mid', mouth: 'w', my: 63.6, teeth: true },
+  deer: { nose: 'big', mouth: 'smile', my: 63.4 },
+  turtle: { mouth: 'wide', my: 62.5 },
+  mouse: { nose: 'pink', mouth: 'w', my: 63.4, whisk: true },
+};
+
+/** Blush, the shared eyes (open + happy arcs), nose and the three mouths. */
+function drawFace(P, g, kind, K, mono) {
+  const F = FACE[kind];
+  const es = K.eye || 1;
+  const ex = 14.4, ey = 52.4;
+  if (!mono) P.n(g, `${E(60 - 24, 62.6, 5, 3.2)}${E(60 + 24, 62.6, 5, 3.2)}`, BLUSH, 'crit-blush');
+  const eyes = P.g(g, 'crit-eyes');
+  for (const [side, sx] of [['l', -1], ['r', 1]]) {
+    const cx = 60 + sx * ex;
+    const eye = P.g(eyes, `crit-eye crit-eye-${side}`);
+    eye.style.transformOrigin = `${cx}px ${ey}px`;
+    P.f(eye, E(cx, ey, 7.5 * es, 8.6 * es), '#FFFFFF');
+    const r = 5.2 * es;
+    const pupil = P.mk(eye, 'path', { d: `${E(cx, ey + 0.5, r)}${E(cx + r * 0.38, ey + 0.5 - r * 0.42, r * 0.36)}${E(cx - r * 0.34, ey + 0.5 + r * 0.44, r * 0.17)}`, fill: INK, 'fill-rule': 'evenodd' }, 'crit-pupil');
+    pupil.style.transformOrigin = `${cx}px ${ey}px`;
+    P.l(g, `M${cx - 7 * es},${ey + 2.4} Q${cx},${ey - 8 * es} ${cx + 7 * es},${ey + 2.4}`, P.lw * 0.9, INK, `crit-arc crit-arc-${side}`);
+  }
+  if (F.mouth === 'beak') {
+    P.f(g, 'M55.4,61.5 Q60,64.2 64.6,61.5 Q64.2,69 60,70 Q55.8,69 55.4,61.5Z', BERRY, 'crit-open crit-oh', P.fw * 1.15);
+    P.f(g, 'M53.6,58 Q60,54.6 66.4,58 Q63.6,63.6 60,65.2 Q56.4,63.6 53.6,58Z', BEAK, 'crit-beak', P.fw * 1.15);
+    return;
+  }
+  const my = F.my;
+  if (F.nose === 'big') P.n(g, E(60, 58.4, 4.4, 3.2), INK);
+  else if (F.nose === 'mid') P.n(g, E(60, 59, 3.6, 2.7), INK);
+  else if (F.nose === 'pink') P.f(g, 'M57.4,58.4 Q60,57.4 62.6,58.4 Q61.6,61.3 60,61.8 Q58.4,61.3 57.4,58.4Z', TONGUE);
+  else P.n(g, `${E(57.5, 59.2, 0.95)}${E(62.5, 59.2, 0.95)}`, INK);
+  if (F.whisk) P.l(g, 'M35.5,58.8 l-6.5,-1.3 M35.5,62.4 l-6.5,1 M84.5,58.8 l6.5,-1.3 M84.5,62.4 l6.5,1', P.fw * 0.8, INK, 'crit-whisk');
+  const smile = {
+    smile: `M60,${my - 3} V${my - 0.4} M54.6,${my - 0.8} Q60,${my + 5} 65.4,${my - 0.8}`,
+    w: `M60,${my - 2.2} V${my} M54,${my - 0.8} Q57,${my + 3.4} 60,${my} Q63,${my + 3.4} 66,${my - 0.8}`,
+    wide: `M52,${my - 0.5} Q60,${my + 6.5} 68,${my - 0.5}`,
+  }[F.mouth];
+  P.l(g, smile, P.fw, INK, 'crit-smile');
+  if (F.teeth) P.f(g, `M57.7,${my + 1.3} h4.6 v3.2 q-2.3,1.3 -4.6,0Z M60,${my + 1.3} v3.6`, '#FFFFFF', 'crit-smile crit-teeth', P.fw * 0.8);
+  P.f(g, `M53.4,${my - 1} Q60,${my + 1.6} 66.6,${my - 1} Q66.2,${my + 8.2} 60,${my + 8.2} Q53.8,${my + 8.2} 53.4,${my - 1}Z`, BERRY, 'crit-open');
+  P.n(g, `M56.4,${my + 5.9} Q60,${my + 2.8} 63.6,${my + 5.9} Q62.6,${my + 7.4} 60,${my + 7.4} Q57.4,${my + 7.4} 56.4,${my + 5.9}Z`, TONGUE, 'crit-open crit-tongue');
+  P.f(g, E(60, my + 2.6, 2.5, 3), BERRY, 'crit-oh');
+}
+
+/* ---------- body parts ---------- */
+
+function drawTail(P, g, kind, K) {
+  switch (kind) {
+    case 'bear': P.o(g, E(42.5, 100, 5.6), K.m); break;
+    case 'dog': P.o(g, 'M47,102 C39.5,101 32.5,96 30,87.5 C29.3,85 32.4,83.2 34.2,85.2 C38.2,90 43.5,93 49,94.5Z', K.m); break;
+    case 'cat': P.t(g, 'M48,103 C38,108.5 25.5,104.5 24,92.5 C23.3,86.5 26.5,82.5 30,84.5', 4.6, K.m); break;
+    case 'bird': P.o(g, 'M48,98 C41,94.5 33,94.5 29.5,98 C32.5,99.5 34,101 34.5,102.5 C30.5,103.5 28,106 28.5,109.5 C32.5,108.5 36,108.5 38.5,109.5 C39,111.5 41,113 44,113 C47,111 49,107 49,103Z', K.d); break;
+    case 'fox':
+      P.o(g, 'M49,105 C37,111.5 20,105 17,90 C15,80 17,72 21,67.5 C24,74 30,78.5 36,84.5 C42,90.5 47.5,97 49,105Z', K.m);
+      P.o(g, 'M21,67.5 C17,72 15.2,79 16.2,86.5 C19,83 21.5,84.5 24.5,81.5 C27,79 30,81 32.5,81 C28,76.5 23.5,72.5 21,67.5Z', K.l);
+      break;
+    case 'owl': P.o(g, 'M46,101 L33.5,102.5 L38.5,106 L35,110.5 L48,108.5Z', K.d); break;
+    case 'bunny': P.o(g, E(41.5, 101, 6.4), '#FFFFFF'); break;
+    case 'hedgehog': P.o(g, 'M46,78 L32.5,80 L38,87 L28.5,91.5 L36.5,97 L30.5,104.5 L44,104 L76,104 L89.5,104.5 L83.5,97 L91.5,91.5 L82,87 L87.5,80 L74,78Z', K.d); break;
+    case 'squirrel':
+      if (P.faceOnly) { P.o(g, 'M36,73 C26,78 14,71 14,58 C14,49 21,45 27.5,47.5 C32.5,49.5 33,56.5 29,59.5 C32,62 34.5,67 36,73Z', K.m); break; }
+      P.o(g, 'M49,105.5 C33,114 7.5,104 7.5,78 C7.5,59 15.5,45.5 25.5,46 C33,46.5 34.5,56.5 28.5,60 C24,62.5 22.5,68.5 24,75 C27,87.5 41,95.5 49,105.5Z', K.m);
+      P.l(g, 'M15.5,84 C13.5,72 16,61 22.5,54.5', 2.8, K.d);
+      break;
+    case 'deer': P.o(g, 'M47,97.5 C40.5,96.5 36,99.5 36.3,104.5 C40,106.2 45,105.2 48,103Z', K.l); break;
+    case 'turtle': P.o(g, 'M46,103.5 L34.5,109 L47,110.5Z', K.m); break;
+    case 'mouse': P.t(g, 'M47,104.5 C36,110 23.5,106.5 23,96.5 C22.7,90 30,88.5 31.5,94', 2.2, '#F4AEBF'); break;
+    default:
+  }
+}
+
+function drawBody(P, g, kind, K) {
+  const w = 20 * (K.bw || 1);
+  if (kind === 'turtle') {
+    P.o(g, E(60, 88, 30, 23), '#6FA349');
+    P.l(g, 'M32.5,84 l7,3 M32,95 l7.5,-2 M87.5,84 l-7,3 M88,95 l-7.5,-2 M39,104.5 l4.5,-4.5 M81,104.5 l-4.5,-4.5 M36,74 l6,5 M84,74 l-6,5', 2, '#4C7D33');
+  }
+  P.o(g, `M60,70 C${60 + w * 0.6},70 ${60 + w},80 ${60 + w},93 C${60 + w},103 ${60 + w * 0.58},108 60,108 C${60 - w * 0.58},108 ${60 - w},103 ${60 - w},93 C${60 - w},80 ${60 - w * 0.6},70 60,70Z`, K.m);
+  P.n(g, E(60, 93.5, w * 0.6, 11.5), K.l);
+  if (kind === 'turtle') P.l(g, 'M49.5,90 H70.5 M51,98.5 H69 M60,82.5 V104.5', 1.5, '#C9DE95');
+  if (kind === 'owl' || kind === 'bird') P.l(g, 'M54,89.5 q3,3 6,0 q3,3 6,0 M57,95.5 q3,3 6,0', 1.7, K.d);
+  if (K.tie) {
+    P.f(g, 'M60,79.8 L50.6,75.6 Q48.8,80.6 50.6,85.8 L60,81.6 L69.4,85.8 Q71.2,80.6 69.4,75.6Z', K.tie, 'crit-tie', P.lw * 0.8);
+    P.f(g, E(60, 80.7, 2.5, 2.9), K.tie, 'crit-tie', P.lw * 0.8);
+  }
+  const fc = K.feet || K.m;
+  P.o(g, E(50.4, 108.6, 8, 4.6), fc);
+  P.o(g, E(69.6, 108.6, 8, 4.6), fc);
+}
+
+const ARM = 'M39.7,80.5 a4.8,4.8 0 0 1 9.6,0 v13 a4.8,4.8 0 0 1 -9.6,0Z';
+const WING = 'M39.4,80.3 C39.4,75.6 50.2,75.6 50.2,80.6 C50.5,88 48.6,94 44.6,99 C41,94 39.1,88 39.4,80.3Z';
+
+/* ---------- hats (origin = where the hat meets the head, y up is negative) ---------- */
+
+function drawHat(P, g, id) {
+  switch (id) {
+    case 'hat-party':
+      P.o(g, 'M-9.5,0.5 Q0,4.5 9.5,0.5 L0.6,-19Z', '#7B5CFF');
+      P.l(g, 'M-5.6,-6.5 Q0,-4 6,-7.6 M-2.4,-13 Q0.6,-12 3.2,-13.6', 2.2, GOLD);
+      P.f(g, E(0.6, -20, 3.3), '#FF6A8E');
+      break;
+    case 'hat-bow':
+      P.o(g, 'M0,-3.5 C-5,-10.5 -13.5,-11.5 -14,-5 C-14.4,0 -8,3.2 0,-1Z M0,-3.5 C5,-10.5 13.5,-11.5 14,-5 C14.4,0 8,3.2 0,-1Z', '#FF6A8E');
+      P.o(g, E(0, -2.6, 3.4, 3.8), '#FF4D78');
+      break;
+    case 'hat-flower': {
+      let d = '';
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; d += E(+(13 + Math.cos(a) * 5.4).toFixed(2), +(-1.5 + Math.sin(a) * 5.4).toFixed(2), 4.1); }
+      P.f(g, d, '#FFFFFF', null, P.lw * 0.8);
+      P.f(g, E(13, -1.5, 3.4), GOLD, null, P.lw * 0.8);
+      break;
+    }
+    case 'hat-crown':
+      P.o(g, 'M-11.5,1 Q0,4.5 11.5,1 L13,-11.5 L6.4,-6 L0,-14.5 L-6.4,-6 L-13,-11.5Z', GOLD);
+      P.n(g, `${E(0, -3, 2)}${E(-7, -2, 1.4)}${E(7, -2, 1.4)}`, '#FF5C8A');
+      break;
+    case 'hat-wizard':
+      P.o(g, 'M-15.5,1.5 Q0,6.5 15.5,1.5 L8.4,-1.8 Q5.5,-12 6.5,-21.5 Q-2.5,-13.5 -8,-1.6Z', '#5546B8');
+      P.l(g, 'M-7.6,-1.4 Q0,2 8,-1.6', 2.2, GOLD);
+      P.n(g, 'M1.5,-13.2 l1.2,2.3 l2.5,0.4 l-1.8,1.8 l0.4,2.5 l-2.3,-1.2 l-2.3,1.2 l0.4,-2.5 l-1.8,-1.8 l2.5,-0.4Z', GOLD);
+      break;
+    default:
+  }
+}
+const HAT_TOP = { 'hat-party': 24.5, 'hat-bow': 12, 'hat-flower': 12, 'hat-crown': 16, 'hat-wizard': 23.5 };
+
+/* ---------- instruments ---------- */
+
+/** Violin (s = 1) or cello (s = 1.5): origin at the grip on the neck, body towards -x. */
+function fiddle(P, g, s, wood) {
+  P.o(g, scalePath('M-26,0 C-26,-5.5 -23.5,-7.3 -20.5,-7.3 C-17.5,-7.3 -16.8,-4.9 -15,-4.9 C-13.2,-4.9 -12.6,-6.1 -10.2,-6.1 C-7,-6.1 -5,-3.6 -5,0 C-5,3.6 -7,6.1 -10.2,6.1 C-12.6,6.1 -13.2,4.9 -15,4.9 C-16.8,4.9 -17.5,7.3 -20.5,7.3 C-23.5,7.3 -26,5.5 -26,0Z', s), wood);
+  P.n(g, scalePath('M-14.5,-1.5 H6 V1.5 H-14.5Z M-25,0 L-20,-1.8 V1.8Z', s), INK);
+  P.f(g, E(7.6 * s, 0, 2.7 * s), wood, null, P.lw * 0.75);
+  P.l(g, scalePath('M-19.8,-4.3 q1.8,1.2 3.6,0 M-19.8,4.3 q1.8,-1.2 3.6,0', s), P.fw * 0.85);
+}
+const bow = (P, g) => { P.f(g, 'M-5,-1.9 H40 C42.6,-1.9 42.6,1.9 40,1.9 H-5 C-7.6,1.9 -7.6,-1.9 -5,-1.9Z', '#F2C98A', null, P.lw * 0.66); };
+/** A stick held at the origin: plain (a beater), with a club tip (drum stick) or with a coloured ball (mallet). */
+const stick = (P, g, len, { ball = null, club = false, colour = STICK } = {}) => {
+  const d = club
+    ? `M-3,-1.9 H${len - 2.5} Q${len - 0.5},-1.9 ${len + 0.3},-2.7 A3,3 0 1 1 ${len + 0.3},2.7 Q${len - 0.5},1.9 ${len - 2.5},1.9 H-3 C-5.4,1.9 -5.4,-1.9 -3,-1.9Z`
+    : `M-3,-1.8 H${len} C${len + 2.4},-1.8 ${len + 2.4},1.8 ${len},1.8 H-3 C-5.4,1.8 -5.4,-1.8 -3,-1.8Z`;
+  P.f(g, d, colour, null, P.lw * 0.62);
+  if (ball) P.f(g, E(len + 0.6, 0, 3.1), ball, null, P.lw * 0.62);
+};
+
+/**
+ * Draw an instrument into the rig's slots:
+ * prop (stands in front of the body), far / near (held in a hand, origin = the hand), front (in front of the head).
+ */
+function drawInstrument(P, id, slot, K) {
+  switch (id) {
+    case 'violin':
+      fiddle(P, P.g(slot.far(), null, 'translate(4.3 0)'), 1.3, WOOD);
+      bow(P, slot.near());
+      break;
+    case 'cello': {
+      const g = P.g(slot.prop(), null, 'translate(89.9 69) rotate(-55)');
+      P.l(g, 'M-49,0 H-54.8', P.lw);
+      fiddle(P, g, 1.9, '#C8622E');
+      bow(P, slot.near());
+      break;
+    }
+    case 'drum': {
+      const g = slot.prop();
+      P.o(g, 'M43.5,99.5 V107.5 C43.5,113 76.5,113 76.5,107.5 V99.5Z', '#EC5151');
+      P.l(g, 'M45.2,104 L50.5,109.6 L56,104.6 L61.5,110 L67,104.6 L72.5,109.6 L75,105.6', 1.7, '#FFE08A');
+      P.o(g, E(60, 99.5, 16.5, 5), '#FFF6E0');
+      stick(P, slot.near(), 16.4, { club: true });
+      stick(P, slot.far(), 16.4, { club: true });
+      break;
+    }
+    case 'flute': {
+      const g = slot.near();
+      P.f(g, 'M-19.5,-2.1 H19.5 C22.3,-2.1 22.3,2.1 19.5,2.1 H-19.5 C-22.3,2.1 -22.3,-2.1 -19.5,-2.1Z', '#BFE6F2', null, P.lw * 0.75);
+      P.n(g, `${E(-14, 0, 1)}${E(-9.5, 0, 1)}${E(-5, 0, 1)}${E(6, 0, 1)}${E(10.5, 0, 1)}`, INK);
+      break;
+    }
+    case 'triangle': {
+      const g = slot.far();
+      P.l(g, 'M0,0 V5', P.fw);
+      P.t(g, 'M0,5.5 L-8.6,20.5 H8.6 L3.4,11.5', 2.2, SILVER);
+      stick(P, slot.near(), 15, { colour: SILVER });
+      break;
+    }
+    case 'xylophone': {
+      const g = slot.prop();
+      P.o(g, 'M36.5,102 L83.5,103.5 L82.5,109 L37.5,110Z', '#B9793F');
+      ['#FF6A6A', '#FFB52E', '#FFE066', '#5FD08A', '#5BB8F0'].forEach((c, i) => {
+        const x = 42 + i * 9;
+        P.f(g, `M${x - 3.6},${97 + i} h7.2 v${15.4 - i * 1.6} h-7.2Z`, c, null, P.lw * 0.72);
+      });
+      stick(P, slot.near(), 13.5, { ball: '#FF6A8E' });
+      stick(P, slot.far(), 13.5, { ball: '#FF6A8E' });
+      break;
+    }
+    case 'harp': {
+      const g = slot.prop();
+      P.l(g, 'M81.5,75 V85 M85.5,73 V93 M89.5,71 V101 M93.5,69 V104.5', 1.3);
+      P.mk(g, 'path', { d: 'M71.5,74 C76,61 87,68 91.5,60.5 C94.5,55 102,55.2 102.6,61.5 L100.5,111 L85.5,111Z M78,76.5 C83.5,70 90,73 95.6,65.5 L95.6,105 L89,105Z', fill: P.col('#F6BC42'), 'fill-rule': 'evenodd', stroke: INK, 'stroke-width': P.lw, 'stroke-linejoin': 'round' });
+      break;
+    }
+    case 'tuba': {
+      const g = slot.front();
+      P.t(g, 'M57.5,91 C54.5,83 57.5,74 60,68.5', 1.8, GOLD);
+      P.t(g, 'M91,84 C93,97 86,106.5 72,106.5 C60,106.5 53,99 55,91 C56.5,85 64,83 69,87 C73,90.5 71,96.5 66,96.5', 4.2, GOLD);
+      const b = P.g(g, 'crit-bell');
+      P.o(b, 'M86.2,88 C86.8,81 85.5,76 84,72.5 C90,65.5 106,65 113,72 C107,76 96.8,81 95.8,88Z', GOLD);
+      P.o(b, E(98.5, 70.8, 14.6, 5), '#FFE48F');
+      P.n(b, E(98.5, 71.3, 9.6, 2.5), '#C98A1B');
+      P.o(g, E(83.5, 98, 4.7), K.m, 'crit-paw');
+      break;
+    }
+    case 'bells':
+      for (const g of [slot.near(), slot.far()]) {
+        P.l(g, 'M-2.5,0 H4', P.lw * 1.1);
+        P.n(g, E(19.6, 0, 2.5), INK);
+        P.o(g, 'M3.6,-2.6 C7.5,-3.2 11.5,-6 16,-10.5 C18.6,-6.5 18.6,6.5 16,10.5 C11.5,6 7.5,3.2 3.6,2.6Z', GOLD);
+      }
+      break;
+    default:
+  }
+}
+
+/* ---------- effects ---------- */
+
+const star = (r) => `M0,${-r} C${r * 0.16},${-r * 0.4} ${r * 0.4},${-r * 0.16} ${r},0 C${r * 0.4},${r * 0.16} ${r * 0.16},${r * 0.4} 0,${r} C${-r * 0.16},${r * 0.4} ${-r * 0.4},${r * 0.16} ${-r},0 C${-r * 0.4},${-r * 0.16} ${-r * 0.16},${-r * 0.4} 0,${-r}Z`;
+const NOTE = 'M-0.6,-17 L8,-14.4 V-8 L2.2,-9.7 V-0.9 A4.4,3.5 0 1 1 -0.6,-4.2Z';
+
+function drawFx(P, g, stars, notes) {
+  stars.forEach(([x, y, r], i) => {
+    const s = P.f(g, star(r), GOLD, `crit-spark crit-spark-${i + 1}`, P.fw * 0.8);
+    s.style.setProperty('--x', `${x}px`);
+    s.style.setProperty('--y', `${y}px`);
+  });
+  notes.forEach(([x, y, c], i) => {
+    const n = P.f(g, NOTE, c, `crit-note crit-note-${i + 1}`, P.fw * 0.8);
+    n.style.setProperty('--x', `${x}px`);
+    n.style.setProperty('--y', `${y}px`);
+  });
+}
+
+/* ---------- the critter ---------- */
+
 export function createCritter(kind, opts = {}) {
   if (!KIND[kind]) kind = 'bear';
   const { size = 100, crop = 'full', mono = false, mystery = false, animated = true, mood = 'idle', hat = null, instrument = null } = opts;
   const K = KIND[kind];
-  const c = K.col;
-  const face = crop === 'face';
-  const mode = mystery ? 'mystery' : mono ? 'mono' : 'colour';
-  const inst = !face && INSTRUMENT[instrument] ? instrument : null;
-  const tiny = face && size < 36;
+  const isFace = crop === 'face';
+  const ins = !isFace && INSTRUMENTS.includes(instrument) ? instrument : null;
 
-  // The view: the full stage (small animals stand on the same floor, just smaller) or a square round the head.
-  const fullBox = [100 - 100 / K.s, FLOOR - FLOOR / K.s, 200 / K.s];
-  const faceBox = (hatId) => {
-    const pts = [...K.pts, ...((HAT[hatId] && HAT[hatId].top) || [])];
-    const bottom = K.faceBack ? 144 : 133.5;
-    const top = Math.min(35, ...pts.map((p) => p[1])) - 2.5;
-    const cy = (top + bottom) / 2;
-    let r = Math.hypot(56, 88 - cy) + 2;
-    for (const [x, y] of pts) r = Math.max(r, Math.hypot(Math.abs(100 - x), y - cy) + 2.5);
-    const side = Math.max(bottom - top, (2 * r) / 1.075);
-    return [100 - side / 2, cy - side / 2, side];
-  };
-  const box0 = face ? faceBox(hat) : fullBox;
+  // one outline weight: 3 units in the 120 box; a little heavier for tiny face crops so it survives at 22 px
+  const fbox = K.fb[2];
+  const lw = isFace ? Math.min(Math.max(fbox * 0.042, (1.2 * fbox) / size), fbox * 0.07) : Math.max(2.4, 125 / size) / K.s;
+  const P = pen(mono, +lw.toFixed(2), +(lw * 0.6).toFixed(2));
+  P.faceOnly = isFace;
 
-  // One outline weight on screen for the whole family, a little bolder (optically) when drawn small.
-  const unit = box0[2] / size;
-  const px = face ? Math.min(3.4, Math.max(1.25, size * 0.036)) : Math.min(3.6, Math.max(1.8, size * 0.0225));
-  const lw = +(px * unit).toFixed(2);
-  const P = makePen(mode, lw, +(lw * 0.64).toFixed(2));
+  const cls = ['crit', `crit-${kind}`, isFace ? 'crit-face' : 'crit-full', animated ? '' : 'crit-static', mono ? 'crit-mono' : '', mystery ? 'crit-mystery' : ''].filter(Boolean).join(' ');
+  const svg = P.mk(null, 'svg', { viewBox: '9 11 102 102', width: size, height: size, class: cls, role: 'img', 'aria-label': mystery ? 'a mystery friend' : kind });
+  svg.style.setProperty('--crit-k', String(K.k));
+  svg.style.setProperty('--crit-o', `${K.o}s`);
+  if (ins) svg.dataset.ins = ins;
 
-  const svg = node('svg', {
-    viewBox: viewBox(box0), width: size, height: size, role: 'img', 'aria-label': mystery ? 'a mystery friend' : kind,
-    class: `crit crit-${kind}${face ? ' crit-face-crop' : ''}${animated ? '' : ' crit-static'}${mystery ? ' crit-mystery' : ''}${mono ? ' crit-mono' : ''}${K.earFlop ? ' crit-flop' : ''}`,
-    style: `--crit-k:${K.k};--crit-o:${K.o}s;--crit-ob:${K.ob}s`,
-  });
-  if (inst) svg.setAttribute('data-inst', inst);
-
-  let root = svg;
-  let bounce = svg;
-  const rig = [];
-  const part = (parent, cls, pivot) => { const g = group(parent, cls, pivot); rig.push(g); return g; };
-
-  if (!face) {
-    node('ellipse', { class: 'crit-shadow', cx: 100, cy: 194.5, rx: 48, ry: 5, fill: INK, opacity: 0.13, style: 'transform-origin:100px 194.5px' }, svg);
-    if (!mystery) node('circle', { class: 'crit-ring', cx: 100, cy: 96, r: 62, fill: 'none', stroke: GOLD, 'stroke-width': lw * 1.6, style: 'transform-origin:100px 96px' }, svg);
-    root = group(svg, 'crit-hop', FEET);
-    bounce = part(root, 'crit-bounce', FEET);
+  const stage = P.g(svg, 'crit-stage');
+  let hop = stage;
+  let slotNear = null;
+  if (!isFace) {
+    if (K.s !== 1) stage.setAttribute('transform', `translate(60 113) scale(${K.s}) translate(-60 -113)`);
+    const sh = P.n(stage, E(60, 113.4, 25, 3.3), INK, 'crit-shadow');
+    sh.setAttribute('opacity', '0.14');
+    hop = P.g(P.g(stage, 'crit-all'), 'crit-hop');
   }
 
-  // behind the body: tail, shell or spikes, feet
-  if (!face) {
-    if (K.tail) K.tail(P, part(bounce, 'crit-tail', K.tailPivot), c);
-    if (K.back) K.back(P, bounce, c);
-    const foot = c.foot || c.main;
-    P.e(bounce, 82, 188.5, 16.5, 7.5, foot, 1);
-    P.e(bounce, 118, 188.5, 16.5, 7.5, foot, 1);
-    const body = part(bounce, 'crit-body', [100, 188]);
-    P.p(body, K.body || BODY, c.main, 1);
-    P.e(body, 100, 161, K.body ? 25 : 22, 22, c.belly);
-    if (K.bodyMarks) K.bodyMarks(P, body, c);
-    if (mode === 'colour') P.p(body, starPath(100, 156, 11, 4.9), GOLD, 2, 'crit-star');
-  } else if (K.faceBack) {
-    K.faceBack(P, svg, c);
+  const origin = (el, [x, y]) => { el.style.transformOrigin = `${x}px ${y}px`; return el; };
+  const tail = () => { const t = origin(P.g(origin(P.g(hop, 'crit-tail'), K.tp), 'crit-taill'), K.tp); drawTail(P, t, kind, K); };
+
+  if (!isFace) {
+    tail();
+    drawBody(P, P.g(hop, 'crit-body'), kind, K);
+  } else if (kind === 'squirrel') {
+    tail(); // her tail is half her look: keep it peeking in behind the face
   }
-  const I = inst ? INSTRUMENT[inst] : null;
-  const armFill = K.wings ? c.dark : c.main;
-  function drawArm(side, m, held) {
-    const arm = part(bounce, `crit-arm-${side}`, [m.x(SHOULDER[0]), SHOULDER[1]]);
-    const hand = [m.x(HAND[0]), HAND[1]];
-    const hold = () => {
-      const turn = node('g', { transform: `rotate(${held.rot} ${hand[0]} ${hand[1]})` }, arm);
-      held.draw(P, held.swing ? part(turn, `crit-held-${side}`, hand) : turn, hand[0], hand[1]);
-    };
-    if (held && K.wings) hold();                       // a wing tip folds over what it holds
-    P.p(arm, m.d(K.wings ? WING : ARM), armFill, 1);
-    if (held && !K.wings) { hold(); P.e(arm, hand[0], hand[1] - 4, 9, 8.2, armFill, 1); } // a paw closes round it
+
+  // instrument slots are created on demand, in drawing order
+  let propG = null, farHeld = null, nearHeld = null, frontG = null, farArm = null, nearArm = null, farSide = null;
+  if (!isFace) {
+    propG = P.g(hop, 'crit-prop');
+    const armPath = K.arm === 'wing' ? WING : ARM;
+    const armFill = K.arm === 'wing' ? K.d : K.m;
+    // far arm (the viewer's right), mirrored
+    farSide = P.g(hop, null, MIRROR);
+    farArm = P.g(P.g(farSide, 'crit-arm crit-arm-f'), 'crit-arml crit-arml-f');
+    P.o(farArm, armPath, armFill, 'crit-armp');
+    farHeld = P.g(P.g(P.g(farArm, null, 'translate(44.5 93.5)'), 'crit-held crit-held-f'), 'crit-heldl crit-heldl-f');
+    slotNear = { armPath, armFill };
   }
-  if (I && I.armRBack) drawArm('r', RIGHT, I.heldR);
-  if (I && I.back) I.back(P, group(bounce, 'crit-inst-b', [135, 150]));
-  if (I && I.armLBack) drawArm('l', LEFT, I.heldL);
 
   // head
-  const nod = face ? svg : group(bounce, 'crit-nod', NECK);
-  const head = part(nod, 'crit-head', NECK);
-  if (K.ear && !K.earFront) drawEars(head);
-  if (K.crown) K.crown(P, head, c);
-  P.p(head, HEAD, c.main, 1);
-  if (K.marks) K.marks(P, head, c, tiny);
-  if (mystery) {
-    // who could it be? a friendly "?" where the face will be
-    node('path', { class: 'crit-q', d: `M88.5 80 C88.5 63 113.5 63 113.5 80 C113.5 91 100 90 100 101.5 M100 114.4 L100 114.6`, fill: 'none', stroke: '#FFF3C4', 'stroke-width': lw * (face ? 1.75 : 2.3), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', style: 'transform-origin:100px 90px' }, head);
-  } else {
-    drawFace(P, head, K, c, tiny);
-  }
-  if (K.ear && K.earFront) drawEars(head);
-  const hatG = group(head, 'crit-hat');
+  const headl = P.g(P.g(hop, 'crit-head'), 'crit-headl');
+  drawBackHead(P, headl, kind, K);
+  const ears = () => {
+    if (kind === 'bird') { drawBird(); return; }
+    if (kind === 'turtle') return;
+    drawEar(P, origin(P.g(headl, 'crit-ear crit-ear-l'), K.ep), kind, K);
+    drawEar(P, origin(P.g(P.g(headl, null, MIRROR), 'crit-ear crit-ear-r'), K.ep), kind, K);
+  };
+  const drawBird = () => { P.o(origin(P.g(headl, 'crit-ear crit-ear-r'), K.ep), 'M53.5,26 C49.5,16 53.5,9 57.6,15.5 C58.5,7.5 65.5,7 64.2,16.2 C68.5,11.5 72.5,17.5 66.8,26Z', K.d); };
+  if (kind !== 'dog') ears();
+  P.o(headl, K.head || HEAD, K.m, 'crit-skull');
+  drawMarks(P, headl, kind, K);
+  if (K.rim) P.mk(headl, 'path', { d: K.head || HEAD, fill: 'none', stroke: INK, 'stroke-width': P.lw, 'stroke-linejoin': 'round' }, 'crit-rim');
+  if (!mystery) drawFace(P, P.g(headl, 'crit-facef'), kind, K, mono);
+  if (kind === 'dog') ears();
+  const hatG = P.g(P.g(headl, null, `translate(${K.hat[0]} ${K.hat[1]}) rotate(${K.hat[2]}) scale(${K.hat[3]})`), 'crit-hat');
 
-  function drawEars(parent) {
-    if (K.oneCrest) { K.ear(P, part(parent, 'crit-ear-l', K.earPivot), LEFT, c); return; }
-    K.ear(P, part(parent, 'crit-ear-l', K.earPivot), LEFT, c);
-    K.ear(P, part(parent, 'crit-ear-r', [200 - K.earPivot[0], K.earPivot[1]]), RIGHT, c);
-  }
-
-  // in front: instrument, arms (they can hold things), effects
-  if (!face) {
-    if (I && I.front) I.front(P, group(bounce, 'crit-inst-f'));
-    if (!(I && I.armLBack)) drawArm('l', LEFT, I && I.heldL);
-    if (!(I && I.armRBack)) drawArm('r', RIGHT, I && I.heldR);
-    const fx = group(svg, 'crit-fx');
-    if (mystery) {
-      for (const [x, y, r] of [[30, 64, 9], [170, 50, 6.5]]) node('path', { class: 'crit-twinkle', d: sparklePath(x, y, r), fill: '#FFE48A', style: `transform-origin:${x}px ${y}px` }, fx);
-    } else {
-      [[28, 66, 9.5], [172, 56, 11], [18, 118, 6.5], [184, 112, 7.5], [46, 24, 7], [160, 25, 8]].forEach(([x, y, r], i) => {
-        const dx = x - 100, dy = y - 86, n = Math.hypot(dx, dy);
-        node('path', { class: `crit-sp crit-sp${i + 1}`, d: sparklePath(x, y, r), fill: P.tone(GOLD), stroke: INK, 'stroke-width': P.fw * 0.85, 'stroke-linejoin': 'round', style: `transform-origin:${x}px ${y}px;--crit-dx:${(dx / n).toFixed(2)};--crit-dy:${(dy / n).toFixed(2)}` }, fx);
-      });
-      [[172, 62, '#FF7E9D'], [30, 80, '#3BC4B5']].forEach(([x, y, col], i) => {
-        node('path', { class: `crit-note crit-note${i + 1}`, d: notePath(x, y), fill: P.tone(col), stroke: INK, 'stroke-width': P.fw * 0.85, 'stroke-linejoin': 'round', style: `transform-origin:${x}px ${y}px` }, fx);
-      });
-      node('path', { class: 'crit-heart', d: heartPath(170, 44, 9), fill: P.tone(BLUSH), stroke: INK, 'stroke-width': P.fw, 'stroke-linejoin': 'round', style: 'transform-origin:170px 44px' }, fx);
+  if (!isFace) {
+    // both arms go in front of the head, so raised paws match; only a violin arm stays behind, to tuck the violin under the chin
+    if (ins !== 'violin') hop.appendChild(farSide);
+    frontG = P.g(hop, 'crit-front');
+    nearArm = P.g(P.g(hop, 'crit-arm crit-arm-n'), 'crit-arml crit-arml-n');
+    nearHeld = P.g(P.g(P.g(nearArm, null, 'translate(44.5 93.5)'), 'crit-held crit-held-n'), 'crit-heldl crit-heldl-n');
+    P.o(nearArm, slotNear.armPath, slotNear.armFill);
+    if (ins) {
+      let usedFar = false;
+      drawInstrument(P, ins, { prop: () => propG, front: () => frontG, near: () => nearHeld, far: () => { usedFar = true; return farHeld; } }, K);
+      if (usedFar) P.o(farArm, E(44.5, 93.2, 4.9), K.arm === 'wing' ? K.d : K.m, 'crit-grip');
     }
-  }
-  const pupils = svg.querySelector('.crit-pupils');
-  if (pupils) rig.push(pupils);
-
-  /* ------------------------------------------------------------ behaviour */
-
-  const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /**
-   * Make a change of state (mood, reaction) without a snap: remember where every rig part is,
-   * change, then let each part ease from where it was into whatever its new pose or loop is doing.
-   */
-  function change(fn) {
-    if (!animated || !svg.isConnected || calm() || typeof head.animate !== 'function') { fn(); return; }
-    const before = rig.map((n) => getComputedStyle(n).transform);
-    fn();
-    rig.forEach((n, i) => {
-      if (getComputedStyle(n).transform === before[i]) return;
-      try { n.animate([{ transform: before[i], offset: 0 }], { duration: 280, easing: 'ease-out' }); } catch { /* older engines: the pose simply changes */ }
-    });
+    for (const g of [propG, frontG, farHeld.parentNode.parentNode, nearHeld.parentNode.parentNode]) if (!g.querySelector('path')) g.remove();
   }
 
-  let current = null;
+  // effects and the mystery mark sit outside the bouncing group
+  const fx = P.g(stage, 'crit-fx');
+  if (mystery) {
+    const q = P.g(P.g(fx, null, isFace ? 'translate(60 50)' : 'translate(60 49)'), 'crit-q');
+    P.l(q, 'M-7.5,-8 C-7.5,-17.5 7.5,-17.5 7.5,-8.5 C7.5,-2.5 0,-3 0,3.5', 6, '#FFFFFF', 'crit-qm');
+    P.n(q, E(0, 11.5, 3.5), '#FFFFFF', 'crit-qd');
+    P.n(P.g(fx, null, isFace ? `translate(${K.fb[0] + K.fb[2] * 0.36} ${K.fb[1] - K.fb[2] * 0.3})` : 'translate(96 24)'), star(6), '#FFE08A', 'crit-qs');
+  } else if (isFace) {
+    const [cx, cy, s] = K.fb;
+    drawFx(P, fx, [[cx - s * 0.4, cy - s * 0.33, s * 0.075], [cx + s * 0.41, cy - s * 0.2, s * 0.09], [cx + s * 0.36, cy + s * 0.36, s * 0.06]], []);
+  } else {
+    drawFx(P, fx, [[16, 31, 7.5], [103, 21, 9], [107, 58, 6.5], [12, 66, 5.5], [101, 91, 5.5]], [[103, 41, '#FF7E9D'], [111, 58, '#5BB8F0']]);
+  }
+
+  /* ----- API ----- */
+  let hatId = null;
+  const frame = () => {
+    if (!isFace) return;
+    // the face crop: a square on the head; it grows upwards to keep a hat in the picture
+    let [cx, cy, s] = K.fb;
+    if (hatId) {
+      const top = Math.min(cy - s / 2, K.hat[1] - HAT_TOP[hatId] * K.hat[3] - 3);
+      const bottom = cy + s / 2;
+      s = Math.max(s, bottom - top);
+      cy = bottom - s / 2;
+    }
+    svg.setAttribute('viewBox', `0 0 ${s} ${s}`);
+    stage.setAttribute('transform', `translate(${+(s / 2 - cx).toFixed(2)} ${+(s / 2 - cy).toFixed(2)})`);
+  };
+  // Mood changes. The pose (CSS variables) eases over by itself, but a loop that is cut off mid-swing would
+  // snap back. So the leftover offset of each looping joint is handed to a short additive animation that
+  // eases it away on top of the new mood's loop. Without additive animations the loop simply restarts.
+  const canBlend = animated && typeof svg.animate === 'function' && typeof DOMMatrix === 'function';
+  const loopParts = canBlend ? [...svg.querySelectorAll('.crit-hop, .crit-headl, .crit-taill, .crit-arml, .crit-heldl, .crit-bell')] : [];
+  const matrixOf = (el) => { const t = getComputedStyle(el).transform; return new DOMMatrix(t === 'none' ? '' : t); };
+  const isStill = (m) => Math.abs(m.a - 1) + Math.abs(m.b) + Math.abs(m.c) + Math.abs(m.d - 1) < 0.004 && Math.abs(m.e) + Math.abs(m.f) < 0.08;
   svg.setMood = (m) => {
     const next = MOODS.includes(m) ? m : 'idle';
-    if (next === current) return;
-    const set = () => svg.setAttribute('data-mood', next);
-    if (current === null) set(); else change(set);
-    current = next;
+    if (svg.dataset.mood === next) return;
+    let before = null;
+    try {
+      if (canBlend && svg.dataset.mood && svg.isConnected && !matchMedia('(prefers-reduced-motion: reduce)').matches) before = loopParts.map(matrixOf);
+    } catch { before = null; }
+    svg.dataset.mood = next;
+    if (!before) return;
+    loopParts.forEach((el, i) => {
+      try {
+        const left = matrixOf(el).inverse().multiply(before[i]); // what the old loop leaves behind, seen from the new one
+        if (isStill(left)) return;
+        const a = el.animate([{ transform: left.toString() }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.3, 0, 0.3, 1)', composite: 'add' });
+        if (a.effect.composite !== 'add') a.cancel();
+      } catch { /* no blending */ }
+    });
   };
-
+  svg.setHat = (id) => {
+    hatId = HATS.includes(id) ? id : null;
+    hatG.textContent = '';
+    if (hatId) drawHat(P, hatG, hatId);
+    frame();
+  };
   let timer = 0;
   svg.react = (name) => {
-    if (!animated || !REACTIONS.includes(name)) return;
+    if (!REACTIONS.includes(name)) return;
     clearTimeout(timer);
-    change(() => {
-      svg.removeAttribute('data-react');
-      void svg.getBoundingClientRect(); // restart-safe: let the old run end before the new one begins
-      svg.setAttribute('data-react', name);
-    });
-    timer = setTimeout(() => change(() => svg.removeAttribute('data-react')), REACT_MS[name]);
+    delete svg.dataset.react;
+    void svg.getBoundingClientRect(); // restart-safe: let the old animation go before the new one starts
+    svg.dataset.react = name;
+    timer = setTimeout(() => { delete svg.dataset.react; }, REACT_MS[name] + 40);
   };
-
-  svg.setHat = (id) => {
-    while (hatG.firstChild) hatG.removeChild(hatG.firstChild);
-    const h = HAT[id];
-    if (h) h.draw(P, hatG);
-    if (face) svg.setAttribute('viewBox', viewBox(faceBox(h ? id : null)));
-  };
-
   svg.setMood(mood);
   svg.setHat(hat);
   return svg;

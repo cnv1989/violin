@@ -1,4 +1,10 @@
 /* ───────────── Play effects: animal, balloon, ribbon, combo, jar ───────────── */
+/* How things move in this panel (it sits right under the music a child is reading):
+   - only transform and opacity are ever animated;
+   - whatever loops is slow and small (the balloon's sway, its glow while the note is good);
+   - the big moves happen once, on a note, and are over in about a second;
+   - a one-shot animation hangs on a class that play-fx.js takes off and puts back (so it can restart
+     at any moment), and every wait is a CSS delay: nothing here depends on a timer. */
 .fx-root {
   position: relative;
   margin-top: 12px;
@@ -7,15 +13,43 @@
   border-radius: 16px;
   box-shadow: 0 5px 0 #2B2140;
   padding: 10px 12px 8px;
-  /* the animal jumps above its box on a golden note, so nothing is clipped here */
+  /* the animal jumps above its box on a golden note, so nothing is clipped at the top;
+     sideways, nothing may ever leave the panel */
+  overflow-x: clip;
 }
-.fx-top { display: grid; grid-template-columns: 122px 1fr auto; align-items: end; gap: 8px; min-height: 132px; }
+.fx-top { display: grid; grid-template-columns: 122px minmax(0, 1fr) auto; align-items: end; gap: 8px; min-height: 132px; }
 .fx-critter { position: relative; text-align: center; }
-.fx-critter-slot { display: flex; justify-content: center; }
+.fx-critter-slot { display: flex; justify-content: center; transform-origin: 50% 98%; }
 .fx-critter .crit { width: 112px; height: 112px; flex: none; }
 .fx-critter-name { font-weight: 700; font-size: 13px; margin-top: -2px; letter-spacing: 0.5px; }
 @keyframes fx-twinkle { from { transform: scale(0.85) rotate(-6deg); } to { transform: scale(1.08) rotate(6deg); } }
 
+/* A new string, a new animal: the old one ducks out and the new one hops in.
+   Only the slot the avatar stands in moves; the avatar's own parts belong to critters.css. */
+.fx-critter.hop .fx-critter-slot { animation: fx-hop-in 0.5s 0.07s backwards; }
+.fx-critter.hop .fx-critter-name { animation: fx-name-in 0.34s cubic-bezier(0.3, 1.5, 0.5, 1) 0.3s backwards; }
+/* the same animal picks up (or puts down) its violin: just a little bob */
+.fx-critter.swap .fx-critter-slot { animation: fx-swap 0.3s ease-out; }
+.fx-critter-out {
+  position: absolute; left: 0; right: 0; top: 0;
+  display: flex; justify-content: center; pointer-events: none;
+  transform-origin: 50% 98%;
+  animation: fx-hop-out 0.17s ease-in forwards;
+}
+@keyframes fx-hop-in {
+  0% { opacity: 0; transform: translateY(22%) scale(0.7, 0.45); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  16% { opacity: 1; }
+  44% { transform: translateY(-12%) scale(0.95, 1.07); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.45); }
+  68% { transform: translateY(0) scale(1.08, 0.91); animation-timing-function: ease-out; }
+  85% { transform: translateY(0) scale(0.985, 1.025); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes fx-hop-out { to { opacity: 0; transform: translateY(5%) scale(1.1, 0.55); } }
+@keyframes fx-swap { 0% { transform: scale(0.95, 1.05); } 50% { transform: scale(1.03, 0.97); } 100% { transform: none; } }
+@keyframes fx-name-in { from { opacity: 0; transform: translateY(5px) scale(0.6); } }
+
+/* The speech bubble sits up and to the right of the head, never on the face (the left offset is the
+   same share of the avatar on desktop and on phones); its tail points back at the animal. */
 .fx-bubble {
   position: absolute;
   left: 104px;
@@ -24,51 +58,189 @@
   background: #fff;
   border: 2px solid #2B2140;
   border-radius: 14px;
+  box-shadow: 0 2px 0 rgba(43, 33, 64, 0.16);
   padding: 3px 10px;
   font-weight: 800;
   font-size: 15px;
-  white-space: nowrap;
+  line-height: 1.2;
+  white-space: normal;
+  width: max-content;
+  max-width: 230px;
   color: #2B2140;
+  transform-origin: 6px calc(100% + 12px); /* the tip of the tail: the bubble springs out of it */
 }
-.fx-bubble::after {
-  content: '';
-  position: absolute;
-  left: 10px;
-  bottom: -8px;
-  border: 7px solid transparent;
-  border-top-color: #2B2140;
-  border-bottom: 0;
-}
-.fx-bubble.show { animation: fx-popin 0.25s ease-out; }
+.fx-bubble::before, .fx-bubble::after { content: ''; position: absolute; left: 4px; width: 24px; height: 13px; }
+.fx-bubble::before { top: 100%; background: #2B2140; clip-path: polygon(8px 0, 24px 0, 0 100%); }
+.fx-bubble::after { top: calc(100% - 2px); background: #fff; clip-path: polygon(11.6px 0, 23.4px 0, 5.6px 9.7px); }
+.fx-bubble.show { animation: fx-bubble-in 0.42s both; }
+.fx-bubble.again { animation: fx-bubble-again 0.3s ease-out; }
+.fx-bubble.out { animation: fx-bubble-out 0.24s ease-in forwards; }
 .fx-bubble.hidden { display: none; }
+@keyframes fx-bubble-in {
+  0% { opacity: 0; transform: scale(0.25) rotate(-12deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  45% { opacity: 1; transform: scale(1.1) rotate(3deg); animation-timing-function: ease-in-out; }
+  72% { transform: scale(0.965) rotate(-1deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes fx-bubble-again { 0% { transform: scale(0.88) rotate(-3deg); } 55% { transform: scale(1.06) rotate(1.5deg); } 100% { transform: none; } }
+@keyframes fx-bubble-out { to { opacity: 0; transform: translateY(-5px) scale(0.86); } }
 @keyframes fx-popin { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
+/* ── The balloon ──
+   .fx-bal sways on its string > .fx-bal-in (a new balloon pops in) > string + .fx-bal-grow (how full,
+   set by play-fx.js) > .fx-bal-body (rubbery while the note is good) > halo + skin.
+   All lengths below are in the drawing's own units (0..100 wide, knot at 50,90, hand at 50,128). */
 .fx-balloon { display: flex; justify-content: center; align-items: flex-end; height: 120px; }
-.fx-balloon-svg { height: 120px; width: auto; overflow: visible; }
-.fx-bal { transform-origin: 50% 100%; transform-box: fill-box; }
-.fx-bal g { transition: transform 0.12s linear; }
-.fx-balloon.good .fx-bal { filter: drop-shadow(0 0 8px rgba(255, 194, 61, 0.9)); }
-.fx-burst { opacity: 0; transform-origin: 50px 50px; }
-.fx-balloon.pop .fx-bal { animation: fx-pop 0.35s ease-out forwards; }
-.fx-balloon.pop .fx-burst { animation: fx-burst 0.6s ease-out; }
-.fx-balloon.float .fx-bal { animation: fx-float 0.6s ease-in forwards; }
-.fx-balloon.shrink .fx-bal { animation: fx-shrink 0.4s ease-in forwards; }
-@keyframes fx-pop { 0% { transform: scale(1); opacity: 1; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
-@keyframes fx-burst { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.5); } }
-@keyframes fx-float { to { transform: translateY(-90px) rotate(8deg); opacity: 0; } }
-@keyframes fx-shrink { to { transform: scale(0.5); opacity: 0.3; } }
+.fx-balloon-svg { height: 120px; width: auto; flex: none; overflow: visible; }
+.fx-bal, .fx-bal-in { transform-origin: 50px 128px; }
+.fx-bal { animation: fx-bal-sway 5.6s ease-in-out infinite; }
+.fx-bal-string { transform-origin: 50px 110px; animation: fx-bal-string 4.3s ease-in-out infinite; }
+.fx-bal-grow, .fx-bal-body, .fx-ex-size, .fx-ex-body, .fx-ex-tilt { transform-origin: 50px 90px; }
+.fx-bal-grow { transform: scale(0.35); transition: transform 0.32s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.fx-bal-halo { opacity: 0; transition: opacity 0.3s ease; }
+.fx-bal-glow { transform-origin: 50px 50px; }
+.fx-balloon.good .fx-bal-halo { opacity: 1; }
+.fx-balloon.good .fx-bal-glow { animation: fx-bal-glow 1.8s ease-in-out infinite; }
+.fx-balloon.good .fx-bal-body { animation: fx-bal-rubber 1.2s ease-in-out infinite; }
+@keyframes fx-bal-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes fx-bal-string { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-0.8); } }
+@keyframes fx-bal-glow { 0%, 100% { transform: scale(0.94); opacity: 0.75; } 50% { transform: scale(1.05); opacity: 1; } }
+@keyframes fx-bal-rubber { 0%, 100% { transform: scale(1.02, 0.98); } 50% { transform: scale(0.985, 1.02); } }
 
+/* after a pop or a let-go the real balloon is small again and out of sight for a moment, then a new one pops in */
+.fx-balloon.renew .fx-bal-in { animation: fx-bal-new 0.36s cubic-bezier(0.3, 1.45, 0.5, 1) var(--renew, 0.25s) backwards; }
+@keyframes fx-bal-new { 0% { opacity: 0; transform: scale(0.1); } 35% { opacity: 1; } }
+
+/* ── A balloon on its way out (a copy, built by play-fx.js for one note) ── */
+.fx-exit { pointer-events: none; }
+.fx-ex-string { transform-origin: 50px 92px; }
+
+/* Great / Good: let go. A little dip, then up and away on the breeze, wobbling, its string trailing behind */
+.fx-exit.float .fx-ex-drift { animation: fx-float-away 0.95s both; }
+.fx-exit.float .fx-ex-tilt { animation: fx-float-tilt 0.95s ease-in-out both; }
+.fx-exit.float .fx-ex-string { animation: fx-float-string 0.95s ease-in-out both; }
+.fx-exit.float .fx-ex-body { animation: fx-float-body 0.95s ease-in-out both; }
+@keyframes fx-float-away {
+  0% { opacity: 1; transform: translate(0, 0); animation-timing-function: ease-out; }
+  12% { transform: translate(0, 3px); animation-timing-function: cubic-bezier(0.4, 0, 0.75, 0.7); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(15px, -60px); }
+}
+@keyframes fx-float-tilt {
+  0% { transform: rotate(0deg); }
+  24% { transform: rotate(-8deg); }
+  52% { transform: rotate(6deg); }
+  78% { transform: rotate(-4deg); }
+  100% { transform: rotate(2deg); }
+}
+@keyframes fx-float-string {
+  0% { transform: rotate(0deg); }
+  24% { transform: rotate(11deg); }
+  52% { transform: rotate(-9deg); }
+  78% { transform: rotate(6deg); }
+  100% { transform: rotate(-3deg); }
+}
+@keyframes fx-float-body {
+  0% { transform: scale(1); }
+  12% { transform: scale(1.06, 0.93); }
+  30% { transform: scale(0.96, 1.05); }
+  48% { transform: scale(1); }
+  100% { transform: scale(0.78); }
+}
+
+/* A missed note: the balloon lets its air out with a friendly wobble, down to the size of a fresh one
+   (which is waiting underneath). Nothing sad: it is simply ready for the next try. */
+.fx-exit.shrink .fx-ex-tilt { animation: fx-sigh-tilt 0.6s ease-in-out both; }
+.fx-exit.shrink .fx-ex-body { animation: fx-sigh 0.6s cubic-bezier(0.4, 0, 0.4, 1) both; }
+@keyframes fx-sigh {
+  0% { opacity: 1; transform: scale(1); }
+  12% { transform: scale(1.04, 0.97); }
+  82% { opacity: 1; }
+  100% { opacity: 0; transform: scale(var(--to, 0.5)); }
+}
+@keyframes fx-sigh-tilt { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-7deg); } 50% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); } }
+
+/* Golden: a quick breath in (squash, swell), then POP at 0.13 s: a ring, scraps of balloon and confetti
+   on their own paths (--dx, --dy, --r, --d are set per piece), three sparkles, and the string drops. */
+.fx-exit.pop .fx-ex-body { animation: fx-pop-squeeze 0.15s forwards; }
+.fx-exit.pop .fx-ex-string { animation: fx-pop-string 0.5s cubic-bezier(0.5, 0, 0.9, 0.6) 0.13s both; }
+@keyframes fx-pop-squeeze {
+  0% { opacity: 1; transform: scale(1); animation-timing-function: ease-out; }
+  45% { transform: scale(1.08, 0.9); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  90% { opacity: 1; transform: scale(1.2, 1.24); }
+  100% { opacity: 0; transform: scale(1.3, 1.34); }
+}
+@keyframes fx-pop-string { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(16px) rotate(14deg); } }
+.fx-burst .fx-ring, .fx-burst .fx-scrap, .fx-burst .fx-dot, .fx-burst .fx-spark { transform-box: fill-box; transform-origin: 50% 50%; }
+.fx-ring { animation: fx-ring 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) 0.13s both; }
+.fx-scrap { animation: fx-scrap 0.62s calc(0.13s + var(--d, 0s)) both; }
+.fx-dot { animation: fx-scrap 0.72s calc(0.13s + var(--d, 0s)) both; }
+.fx-spark { animation: fx-spark 0.5s ease-out calc(0.13s + var(--d, 0s)) both; }
+@keyframes fx-ring { 0% { opacity: 0; transform: scale(0.3); } 12% { opacity: 1; } 100% { opacity: 0; transform: scale(1.65); } }
+@keyframes fx-scrap {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.3); animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1); }
+  7% { opacity: 1; }
+  58% { opacity: 1; transform: translate(calc(var(--dx) * 0.92), calc(var(--dy) * 0.92)) rotate(calc(var(--r) * 0.75)) scale(1); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 14px)) rotate(var(--r)) scale(0.6); }
+}
+@keyframes fx-spark {
+  0% { opacity: 0; transform: scale(0) rotate(-45deg); }
+  40% { opacity: 1; transform: scale(1.25) rotate(0deg); }
+  65% { opacity: 1; transform: scale(0.9) rotate(12deg); }
+  100% { opacity: 0; transform: scale(0) rotate(45deg); }
+}
+
+/* ── The HUD: in-a-row badge, next band friend ── */
 .fx-hud { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .fx-combo {
+  position: relative;
   display: flex; align-items: baseline; gap: 4px;
   background: #ff8a3d; color: #fff;
   border: 2px solid #2B2140; border-radius: 12px; box-shadow: 0 3px 0 #2B2140;
   padding: 2px 10px;
+  transform-origin: 85% 60%; /* it grows away from the edge of the panel */
+  transition: opacity 0.22s ease;
 }
-.fx-combo.hidden { visibility: hidden; }
-.fx-combo-n { font-size: 24px; font-weight: 800; }
+/* a missed note: the badge just fades away quietly */
+.fx-combo.hidden { opacity: 0; visibility: hidden; transition: opacity 0.22s ease, visibility 0s linear 0.22s; }
+.fx-combo-n { display: inline-block; font-size: 24px; font-weight: 800; transform-origin: 50% 70%; }
 .fx-combo-l { font-size: 12px; font-weight: 700; }
-.fx-combo.milestone { animation: fx-wiggle 0.6s ease; }
+/* two in a row: it arrives. Every note after: a small bump and the new number pops in. */
+.fx-combo.enter { animation: fx-combo-in 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.fx-combo.bump { animation: fx-combo-bump 0.32s ease-out; }
+.fx-combo.bump .fx-combo-n, .fx-combo.milestone .fx-combo-n { animation: fx-combo-n 0.36s cubic-bezier(0.3, 1.6, 0.5, 1); }
+/* every fifth: a party. The badge swells and wiggles, a golden echo rings out, three sparkles twinkle. */
+.fx-combo.milestone { animation: fx-combo-party 0.85s ease-in-out; }
+.fx-combo::after {
+  content: ''; position: absolute; inset: -3px;
+  border: 3px solid #ffd95a; border-radius: 14px;
+  opacity: 0; transform-origin: 85% 50%; pointer-events: none;
+}
+.fx-combo.milestone::after { animation: fx-combo-echo 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) 0.08s; }
+.fx-combo-s { position: absolute; opacity: 0; overflow: visible; pointer-events: none; }
+.fx-combo-s1 { left: -11px; top: -12px; }
+.fx-combo-s2 { left: 36%; top: -16px; }
+.fx-combo-s3 { left: -6px; bottom: -11px; }
+.fx-combo.milestone .fx-combo-s { animation: fx-spark 0.55s ease-out 0.14s; }
+.fx-combo.milestone .fx-combo-s2 { animation-delay: 0.26s; }
+.fx-combo.milestone .fx-combo-s3 { animation-delay: 0.38s; }
+@keyframes fx-combo-in { from { opacity: 0; transform: scale(0.3) rotate(-10deg); } }
+@keyframes fx-combo-bump { 0%, 100% { transform: none; } 35% { transform: translateY(-3px) scale(1.07); } }
+@keyframes fx-combo-n {
+  0% { opacity: 0; transform: translateY(8px) scale(0.5); }
+  60% { opacity: 1; transform: translateY(-1px) scale(1.4); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes fx-combo-party {
+  0%, 100% { transform: none; }
+  16% { transform: scale(1.24) rotate(-4deg); }
+  32% { transform: scale(1.18) rotate(3.5deg); }
+  48% { transform: scale(1.2) rotate(-2.5deg); }
+  64% { transform: scale(1.12) rotate(1.5deg); }
+  82% { transform: scale(1.03) rotate(-0.5deg); }
+}
+@keyframes fx-combo-echo { 0% { opacity: 0.95; transform: scale(1); } 100% { opacity: 0; transform: scale(1.28, 1.8); } }
+/* (kept for the treasure chest and friends elsewhere in the app) */
 @keyframes fx-wiggle { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-8deg) scale(1.2); } 50% { transform: rotate(6deg) scale(1.15); } 75% { transform: rotate(-3deg) scale(1.05); } }
 
 .fx-ribbon {
@@ -77,25 +249,54 @@
   border-radius: 10px;
 }
 
-.fx-pops { position: absolute; inset: 0; pointer-events: none; }
-.fx-pop {
-  position: absolute; left: 50%; top: 36%;
-  transform: translate(-50%, 0);
-  font-size: 28px; font-weight: 900; letter-spacing: 0.5px;
-  -webkit-text-stroke: 1.5px #2B2140; paint-order: stroke fill;
-  animation: fx-rise 1.2s ease-out forwards;
-  white-space: nowrap;
+/* ── Pop words: Good! < Great! < Golden! (with rays and sparkles), and "N in a row!" a beat later, below ──
+   play-fx.js puts each one where the balloon was, clear of the animal. A bouncy entrance, a short hold,
+   gone in about a second. SVG text, for a chunky outline with round corners and a hard shadow. */
+.fx-pops { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.fx-pop { position: absolute; left: 50%; top: 38%; width: 0; height: 0; }
+.fx-pop-svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.fx-pop-t {
+  font-size: 30px; font-weight: 900; letter-spacing: 0.5px;
+  text-anchor: middle; dominant-baseline: central;
+  stroke: #2B2140; stroke-width: 5.5px; stroke-linejoin: round; paint-order: stroke fill;
 }
-.fx-pop.golden { color: #ffc23d; font-size: 36px; }
-.fx-pop.great { color: #2ec4b6; }
-.fx-pop.good { color: #7b5cff; font-size: 22px; }
-.fx-pop.combo { color: #ff6a8e; top: 12%; font-size: 30px; }
-@keyframes fx-rise {
-  0% { opacity: 0; transform: translate(-50%, 20px) scale(0.6); }
-  20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
-  70% { opacity: 1; transform: translate(-50%, -18px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -40px) scale(1); }
+.fx-pop-sh { fill: #2B2140; }
+.fx-pop-fill { fill: #2ec4b6; }
+.fx-pop.good .fx-pop-t { font-size: 24px; stroke-width: 5px; }
+.fx-pop.good .fx-pop-fill { fill: #a590ff; }
+.fx-pop.golden .fx-pop-t { font-size: 40px; stroke-width: 6px; }
+.fx-pop.golden .fx-pop-fill { fill: #ffc83d; }
+.fx-pop.combo .fx-pop-t { font-size: 25px; stroke-width: 5px; }
+.fx-pop.combo .fx-pop-fill { fill: #ff7a9c; }
+.fx-pop-w { animation: fx-word 0.95s both; }
+.fx-pop.good .fx-pop-w { animation-duration: 0.8s; }
+.fx-pop.golden .fx-pop-w { animation: fx-word-golden 1.1s 0.13s both; } /* it bursts out of the pop */
+.fx-pop.combo .fx-pop-w { animation: fx-word 1s 0.32s both; }
+.fx-pop-rays { animation: fx-rays 0.62s cubic-bezier(0.2, 0.7, 0.3, 1) 0.2s both; }
+.fx-pop-s { transform-box: fill-box; transform-origin: 50% 50%; animation: fx-spark 0.5s ease-out both; }
+@keyframes fx-word {
+  0% { opacity: 0; transform: translateY(10px) scale(0.3) rotate(-7deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  20% { opacity: 1; transform: translateY(-3px) scale(1.2) rotate(2deg); animation-timing-function: ease-in-out; }
+  34% { transform: translateY(1px) scale(0.94) rotate(-1deg); }
+  48% { transform: translateY(0) scale(1.03) rotate(0deg); }
+  60% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+  80% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translateY(-12px) scale(0.95) rotate(0deg); }
 }
+@keyframes fx-word-golden {
+  0% { opacity: 0; transform: translateY(8px) scale(0.2) rotate(-8deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  16% { opacity: 1; transform: translateY(-4px) scale(1.3) rotate(3deg); animation-timing-function: ease-in-out; }
+  27% { transform: translateY(1px) scale(0.92) rotate(-1.5deg); }
+  38% { transform: translateY(0) scale(1.06) rotate(0.5deg); }
+  48% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+  82% { opacity: 1; transform: translateY(0) scale(1.03) rotate(0deg); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translateY(-14px) scale(0.97) rotate(0deg); }
+}
+@keyframes fx-rays { 0% { opacity: 0; transform: scale(0.55); } 22% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; transform: scale(1.16); } }
+
+/* a golden note on its way to the band widget (flown by play-fx.js) */
+.fx-fly { position: absolute; width: 0; height: 0; }
+.fx-fly-note { position: absolute; left: -14px; top: -16px; overflow: visible; }
 
 /* ───────────── Stickers ───────────── */
 .stk { vertical-align: middle; flex: none; overflow: visible; }

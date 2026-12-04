@@ -43,7 +43,7 @@ A bow-distribution exercise that is common in violin teaching. The bow is split 
 
 While a child plays, the lesson reacts straight away:
 
-- **A string animal**: Bruno the Bear (G), Dot the Dog (D), Ava the Cat (A) and Eli the Bird (E). It bounces when the note is in tune and tilts its head when it drifts.
+- **A string animal**: Bruno the Bear (G), Dot the Dog (D), Ava the Cat (A) and Eli the Bird (E). A full-body character (drawn in `src/ui/critters.js`) that is always a little alive: it dances when the note is in tune, tilts its head with a curious "ooh" when it drifts, cheers every good note (a big sparkly jump for a Golden one), and picks up its violin to play along when the app demonstrates a tune.
 - **A balloon** inflates while the note is held in tune and pops with sparkles on a Golden note.
 - **A sound ribbon** is smooth and wide for an even bow, wobbles when the pitch drifts, and turns jagged when the tone gets scratchy.
 - **Good / Great / Golden** for every note. Golden means in tune, a clean tone in the sweet spot, and an even bow. A **combo counter** counts in-tune notes in a row.
