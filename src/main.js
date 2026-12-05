@@ -501,6 +501,13 @@ mixer.onBufferSizeChange = async (samples) => {
 // --- Mobile / autoplay handling ---
 
 const isTouchDevice = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+/** Is this output device headphones, earbuds or a headset (so the mic can't hear it)? */
+function isHeadphones(device) {
+  if (isTouchDevice) return false; // a phone may name its speaker oddly; never risk it
+  const l = (device?.label || '').toLowerCase();
+  return /headphone|headset|earphone|earbud|airpods|buds|beats|bose qc|wh-1000|in-ear/.test(l);
+}
 const micBtn = document.getElementById('mic-btn');
 let micConnected = false;
 
@@ -594,9 +601,12 @@ async function boot() {
   inputPicker.setChannelCount(engine.getInputChannelCount(primaryInputChannel()));
   const outId = await addOutput(firstOutputId);
 
-  // On phones/tablets the speaker sits next to the mic: monitoring the input
-  // through it causes feedback, so start with the output monitor muted.
-  if (isTouchDevice && outId != null && outId !== -1) {
+  // Hearing the mic through the output only makes sense on headphones. Through
+  // laptop or phone speakers it feeds back into the mic and howls, so start
+  // with the monitor muted unless the output looks like headphones. (The guide
+  // tones, metronome and reward sounds don't go through this and still play.)
+  const outDev = devices.outputs.find(d => d.deviceId === firstOutputId) ?? devices.outputs[0];
+  if (!isHeadphones(outDev) && outId != null && outId !== -1) {
     const muted = engine.toggleOutputMute(outId);
     mixer.setOutputMuted(outId, muted);
   }
