@@ -27,7 +27,7 @@ import { TakeRecorder, saveTake, getTake } from '../lessons/recordings.js';
  * Browser: levels and lesson cards with stars and locks.
  * Player: one lesson at a time; each exercise is practised with live pitch
  * detection, either "wait for me" (hold each note in tune) or in tempo
- * with a metronome. Results give 0–3 stars and unlock the next lesson.
+ * with a metronome. Results give 0–3 stars. Any lesson can be chosen.
  */
 
 function el(tag, cls, text) {
@@ -233,17 +233,7 @@ export class LessonsView {
     const cont = el('button', 'ls-btn primary', ov.done === 0 ? 'Start first lesson' : 'Continue');
     cont.disabled = !next;
     cont.addEventListener('click', () => next && this.openLesson(next.lesson.id));
-    const unlock = el('label', 'ls-check');
-    const cb = el('input');
-    cb.type = 'checkbox';
-    cb.checked = this.settings.unlockAll;
-    cb.addEventListener('change', () => {
-      this.settings.unlockAll = cb.checked;
-      saveLessonSettings(this.settings);
-      this._renderBrowser();
-    });
-    unlock.append(cb, document.createTextNode(' Unlock all lessons'));
-    actions.append(cont, unlock);
+    actions.append(cont);
     top.append(titleBox, stats, actions);
     b.appendChild(top);
     b.appendChild(this._renderToday());
@@ -1500,7 +1490,7 @@ export class LessonsView {
     box.appendChild(el('p', 'ls-result-advice', advice));
     if (!wasComplete && nowComplete) {
       const nxt = ALL_LESSONS[this.lessonIndex + 1];
-      box.appendChild(el('p', 'ls-result-unlock', nxt ? `Lesson complete! Unlocked: ${nxt.lesson.title}` : 'You have completed the entire course. Bravo, maestro!'));
+      box.appendChild(el('p', 'ls-result-unlock', nxt ? `Lesson complete! Next up: ${nxt.lesson.title}` : 'You have completed the entire course. Bravo, maestro!'));
     }
 
     if (this.exercise.check === 'bowzones' && run.zoneStats) {

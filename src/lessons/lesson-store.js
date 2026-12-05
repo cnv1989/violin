@@ -3,7 +3,7 @@ import { LEVELS, ALL_LESSONS } from './curriculum.js';
 /**
  * Lesson progress in localStorage: best stars / accuracy per exercise,
  * practice counts, and lesson settings. A lesson is complete when every
- * exercise has at least one star; completing a lesson unlocks the next one.
+ * exercise has at least one star. Any lesson can be chosen; the order is a suggestion.
  */
 
 const KEY = 'vaw.lessons.progress.v1';
@@ -54,17 +54,21 @@ export function isLessonComplete(lesson) {
   return lesson.exercises.every((_, i) => getExercise(lesson.id, i).stars >= 1);
 }
 
-export function isLessonUnlocked(lessonId) {
-  if (getLessonSettings().unlockAll) return true;
-  const idx = ALL_LESSONS.findIndex(x => x.lesson.id === lessonId);
-  if (idx <= 0) return true;
-  return isLessonComplete(ALL_LESSONS[idx - 1].lesson);
+/** Every lesson can be chosen at any time; the course order is only a suggestion. */
+export function isLessonUnlocked(_lessonId) {
+  return true;
 }
 
-/** The first unlocked lesson that isn't complete (or the last lesson). */
+/** Lessons the child has got to in the suggested order, or has tried. */
+function isLessonReached(entry, nextIdx) {
+  const idx = ALL_LESSONS.indexOf(entry);
+  return idx <= nextIdx || entry.lesson.exercises.some((_, i) => getExercise(entry.lesson.id, i).last > 0);
+}
+
+/** The suggested next lesson: the first one that isn't complete (or the last lesson). */
 export function nextLesson() {
   for (const entry of ALL_LESSONS) {
-    if (!isLessonComplete(entry.lesson)) return isLessonUnlocked(entry.lesson.id) ? entry : null;
+    if (!isLessonComplete(entry.lesson)) return entry;
   }
   return ALL_LESSONS[ALL_LESSONS.length - 1];
 }
@@ -156,8 +160,9 @@ export function todayPlan() {
   let plan = practice.plans[k];
   if (!plan) {
     const items = [];
-    const unlocked = ALL_LESSONS.filter(e => isLessonUnlocked(e.lesson.id));
-    const bow = unlocked.filter(e => e.lesson.exercises.some(x => x.check === 'tone' || x.check === 'steady'));
+    const nextIdx = ALL_LESSONS.indexOf(nextLesson());
+    const reached = ALL_LESSONS.filter(e => isLessonReached(e, nextIdx));
+    const bow = reached.filter(e => e.lesson.exercises.some(x => x.check === 'tone' || x.check === 'steady'));
     const warm = bow[bow.length - 1] || ALL_LESSONS[0];
     const wi = Math.max(0, warm.lesson.exercises.findIndex(x => x.check === 'tone' || x.check === 'steady'));
     items.push({ kind: 'warmup', lessonId: warm.lesson.id, ex: wi });

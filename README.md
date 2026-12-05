@@ -8,7 +8,7 @@ A browser and Android app for violin and other bowed strings. It has three tabs:
 
 ## Lessons
 
-A step-by-step violin course for kids and beginners, all the way to master level: 78 lessons with about 210 exercises in five levels. Each lesson unlocks when you finish the one before it, or you can tick **Unlock all lessons**.
+A step-by-step violin course for kids and beginners, all the way to master level: 78 lessons with about 210 exercises in five levels. Every lesson is open: pick any one. The course order is a suggestion, and **Continue** goes to the next lesson you haven't finished.
 
 | Level | Intonation target | What you learn |
 | --- | --- | --- |
